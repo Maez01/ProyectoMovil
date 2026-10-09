@@ -1,0 +1,204 @@
+package cl.therionlabs.espacios.ui.login
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import cl.therionlabs.espacios.ui.theme.AzulDuoc
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CardDefaults.cardColors
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import cl.therionlabs.espacios.ui.theme.AmarilloDuoc
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.tooling.preview.Preview
+import cl.therionlabs.espacios.ui.theme.TherionEspaciosTheme
+
+
+
+
+@Composable
+fun LoginScreen(
+    mensajeError: String? = null,
+    cargando: Boolean = false,
+    onIngresar:(correo: String, contrasena: String)-> Unit = {_,_->}
+){
+    var correo by rememberSaveable { mutableStateOf("") }
+    var contrasena by rememberSaveable { mutableStateOf("") }
+    var verContrasena by rememberSaveable { mutableStateOf(false) }
+
+    val puedeIngresar = correo.isNotBlank() && contrasena.isNotBlank() && !cargando
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(AzulDuoc)
+            .systemBarsPadding()
+            .imePadding(),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ){
+            Surface(
+                modifier = Modifier.size(80.dp),
+                shape = CircleShape,
+                color = AmarilloDuoc
+            ){
+                Box(contentAlignment = Alignment.Center){
+                    Icon(
+                        imageVector = Icons.Filled.DateRange,
+                        contentDescription = null,
+                        tint = AzulDuoc,
+                        modifier = Modifier.size(40.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = "THERIONLABS",
+                color = Color.White,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "Reserva de espacios",
+                color = AmarilloDuoc,
+                style = MaterialTheme.typography.titleMedium
+            )
+            Spacer(Modifier.height(32.dp))
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
+            ){
+                Column(
+                    modifier = Modifier.padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Text(
+                        text = "Iniciar sesion",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    OutlinedTextField(
+                        value = correo,
+                        onValueChange = {correo = it},
+                        label = {Text("Correo")},
+                        leadingIcon = {Icon(Icons.Filled.Email, contentDescription = null)},
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Email,
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = contrasena,
+                        onValueChange = {contrasena = it},
+                        label = {Text("Contraseña")},
+                        leadingIcon = {Icon(Icons.Filled.Lock, contentDescription = null)},
+                        trailingIcon = {
+                            TextButton(onClick = {verContrasena = !verContrasena}){
+                                Text(if(verContrasena) "Ocultar" else "Ver")
+                            }
+                        },
+                        visualTransformation = if (verContrasena) {
+                            VisualTransformation.None
+                        }else{
+                            PasswordVisualTransformation()
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Done
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onDone = {if(puedeIngresar)onIngresar(correo.trim(),contrasena)}
+
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+
+                    )
+                    if(mensajeError!=null){
+                        Text(
+                            text = mensajeError,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                    Button(
+                        onClick = {onIngresar(correo.trim(),contrasena)},
+                        enabled = puedeIngresar,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().height(50.dp)
+                    ) {
+                        if(cargando){
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                        }else{
+                            Text("Ingresar", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+@Preview(showBackground = true)
+@Composable
+fun LoginScreenPreview() {
+    TherionEspaciosTheme {
+        LoginScreen()
+    }
+}
