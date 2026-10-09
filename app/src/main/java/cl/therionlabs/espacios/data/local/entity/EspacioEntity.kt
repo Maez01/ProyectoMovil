@@ -3,7 +3,6 @@ package cl.therionlabs.espacios.data.local.entity
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
-import cl.therionlabs.espacios.domain.Rol
 
 @Entity(tableName = "espacios" , indices = [Index(value = ["codigo"], unique = true)])
 data class EspacioEntity(

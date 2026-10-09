@@ -49,6 +49,6 @@ object ModulosHorarios {
         else "${inicio.inicio.comoTexto()} - ${fin.fin.comoTexto()}"
     }
 
-    fun moduloenCurso(hora: LocalTime): Modulo? =
+    fun moduloEnCurso(hora: LocalTime): Modulo? =
         lista.firstOrNull { !hora.isBefore(it.inicio) && !hora.isAfter(it.fin)}
 }
