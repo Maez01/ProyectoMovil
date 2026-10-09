@@ -32,7 +32,7 @@ data class SolicitudEntity(
 
 data class  SolicitudDetalle(
   @Embedded val solicitud: SolicitudEntity,
-  @Relation(parentColumn = "espacioID", entityColumn = "id") val espacio: EspacioEntity,
+  @Relation(parentColumn = "espacioId", entityColumn = "id") val espacio: EspacioEntity,
   @Relation(parentColumn = "relatorId", entityColumn = "id") val relator: UsuarioEntity,
 ) {
     fun horario(): String = ModulosHorarios.rango(solicitud.moduloInicio, solicitud.moduloFin)
