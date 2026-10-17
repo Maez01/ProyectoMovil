@@ -28,6 +28,8 @@ data class SolicitudEntity(
     val motivo: String? = null,
     val gestionadaPorId: Long? = null,
     val creadaEn: Long = System.currentTimeMillis(),
+    val fotoAntes: String? = null,
+    val fotoDespues: String? = null,
 )
 
 data class  SolicitudDetalle(
