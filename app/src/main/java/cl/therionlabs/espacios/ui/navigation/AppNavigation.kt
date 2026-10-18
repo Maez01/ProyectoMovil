@@ -1,21 +1,10 @@
 package cl.therionlabs.espacios.ui.navigation
 
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,15 +13,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -41,14 +24,13 @@ import cl.therionlabs.espacios.data.repository.SolicitudRepository
 import cl.therionlabs.espacios.di.AppContainer
 import cl.therionlabs.espacios.domain.EstadoSolicitud
 import cl.therionlabs.espacios.domain.Rol
+import cl.therionlabs.espacios.ui.admin.AdminHome
 import cl.therionlabs.espacios.ui.coordinador.RechazoUiState
 import cl.therionlabs.espacios.ui.coordinador.SolicitudItem
 import cl.therionlabs.espacios.ui.coordinador.SolicitudesScreen
 import cl.therionlabs.espacios.ui.login.LoginScreen
 import cl.therionlabs.espacios.ui.login.LoginViewModel
-import cl.therionlabs.espacios.ui.relator.BuscarEspaciosScreen
-import cl.therionlabs.espacios.ui.relator.DisponibilidadScreen
-import cl.therionlabs.espacios.ui.relator.RelatorViewModel
+import cl.therionlabs.espacios.ui.relator.RelatorHome
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -108,6 +90,15 @@ fun AppNavigation(container: AppContainer) {
             )
         }
 
+        composable(Rutas.ADMIN) {
+            val admin = usuario ?: return@composable
+            AdminHome(
+                admin = admin,
+                solicitudRepo = container.solicitudRepository,
+                onCerrarSesion = cerrarSesion,
+                contenidoSolicitudes = { Coordinador(repo = container.solicitudRepository, gestorId = admin.id) },
+            )
+        }
 
         composable(Rutas.COORDINADOR) {
             val gestorId = usuario?.id ?: return@composable
@@ -115,62 +106,18 @@ fun AppNavigation(container: AppContainer) {
         }
 
         composable(Rutas.RELATOR) {
-            val relatorId = usuario?.id ?: return@composable
-            val vm: RelatorViewModel = viewModel(
-                factory = viewModelFactory {
-                    initializer {
-                        RelatorViewModel(container.solicitudRepository, container.relatorRepository, relatorId)
-                    }
-                }
+            val relator = usuario ?: return@composable
+            RelatorHome(
+                relator = relator,
+                solicitudRepo = container.solicitudRepository,
+                relatorRepo = container.relatorRepository,
+                onCerrarSesion = cerrarSesion,
             )
-            PantallaRelator(vm)
         }
     }
 }
 
-
-@Composable
-private fun PantallaRelator(vm: RelatorViewModel) {
-    val busqueda by vm.busqueda.collectAsStateWithLifecycle()
-    val zonas by vm.zonas.collectAsStateWithLifecycle()
-    val disponibilidad by vm.disponibilidad.collectAsStateWithLifecycle()
-    val mensaje by vm.mensaje.collectAsStateWithLifecycle()
-    var verDisponibilidad by rememberSaveable { mutableStateOf(false) }
-    val context = LocalContext.current
-
-    LaunchedEffect(mensaje) {
-        mensaje?.let {
-            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
-            vm.mensajeMostrado()
-        }
-    }
-
-    if (verDisponibilidad) {
-        BackHandler { verDisponibilidad = false }
-        DisponibilidadScreen(estado = disponibilidad, onMoverDia = vm::moverDia)
-    } else {
-        BuscarEspaciosScreen(
-            estado = busqueda,
-            zonas = zonas,
-            onCambiarFecha = vm::cambiarFecha,
-            onCambiarModulo = vm::cambiarModulo,
-            onCambiarHoras = vm::cambiarHoras,
-            onCambiarCapacidad = vm::cambiarCapacidad,
-            onCambiarZona = vm::cambiarZona,
-            onAlternarEquipo = vm::alternarEquipo,
-            onBuscar = vm::buscar,
-            onVerDisponibilidad = { espacio ->
-                vm.abrirDisponibilidad(espacio)
-                verDisponibilidad = true
-            },
-            onSolicitar = { espacio ->
-                vm.prepararSolicitud(espacio)
-                Toast.makeText(context, "Formulario de solicitud aún no conectado", Toast.LENGTH_SHORT).show()
-            },
-        )
-    }
-}
-
+// TEMPORAL: el integrante C lo reemplaza por su SolicitudesViewModel
 @Composable
 private fun Coordinador(repo: SolicitudRepository, gestorId: Long) {
     val scope = rememberCoroutineScope()
