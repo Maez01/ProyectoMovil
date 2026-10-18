@@ -92,6 +92,10 @@ class RelatorViewModel(
 
     // ---------- Búsqueda de espacios----------
 
+    fun mostrarMensaje(texto: String) {
+        _mensaje.value = texto
+    }
+
     fun cambiarFecha(fecha: LocalDate) = _busqueda.update {
         it.copy(fecha = fecha, errorFecha = ValidadorReserva.validarFecha(fecha))
     }
@@ -275,6 +279,16 @@ class RelatorViewModel(
                 is Resultado.Exito -> "Foto de término guardada"
                 is Resultado.Error -> resultado.mensaje
             }
+        }
+    }
+
+    companion object {
+        fun factory(
+            solicitudRepo: SolicitudRepository,
+            relatorRepo: RelatorRepository,
+            relatorId: Long,
+        ) = viewModelFactory {
+            initializer { RelatorViewModel(solicitudRepo, relatorRepo, relatorId) }
         }
     }
 }
