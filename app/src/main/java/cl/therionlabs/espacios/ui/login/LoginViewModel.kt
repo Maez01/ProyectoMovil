@@ -1,4 +1,4 @@
-package cl.therionlabs.espacios.di
+package cl.therionlabs.espacios.ui.login
 
 import android.util.Patterns
 import androidx.lifecycle.ViewModel
