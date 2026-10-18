@@ -8,6 +8,7 @@ import cl.therionlabs.espacios.domain.DetectorConflictos
 import cl.therionlabs.espacios.domain.EstadoSolicitud
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.time.LocalDate
 sealed interface Resultado{
     data class Exito(val enConflicto: List<SolicitudEntity> = emptyList()): Resultado
     data class Error(val mensaje: String): Resultado
@@ -23,6 +24,9 @@ class SolicitudRepository(private val db: AppDatabase){
 
     fun observarPorRelator(relatorId: Long): Flow<List<SolicitudDetalle>> =
         dao.observarPorRelator(relatorId)
+
+    fun observarEntreFechas(desde: LocalDate, hasta: LocalDate): Flow<List<SolicitudDetalle>> =
+        dao.observarEntreFechas(desde.toString(), hasta.toString())
 
     fun observarPendientesConCoincidencias(): Flow<List<Pair<SolicitudDetalle, Int>>> =
         dao.observarPorEstado(EstadoSolicitud.PENDIENTE).map { lista ->
