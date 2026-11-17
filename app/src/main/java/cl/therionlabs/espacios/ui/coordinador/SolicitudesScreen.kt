@@ -1,7 +1,7 @@
 package cl.therionlabs.espacios.ui.coordinador
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
@@ -32,11 +32,11 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -63,7 +63,12 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-data class SolicitudItem(val detalle: SolicitudDetalle, val superpuestas: Int)
+// espacioLibre solo se usa en "En conflicto": true si la reserva que lo bloqueaba ya no existe
+data class SolicitudItem(
+    val detalle: SolicitudDetalle,
+    val superpuestas: Int,
+    val espacioLibre: Boolean = true,
+)
 
 data class RechazoUiState(val item: SolicitudItem, val motivo: String = "", val error: String? = null)
 
@@ -74,6 +79,10 @@ private val formatoFecha = DateTimeFormatter.ofPattern("EEE dd MMM", Locale.forL
 // Colores de los botones de acción (definidos en ui/theme/Color.kt)
 private val VerdeAceptar = VerdeExito
 private val RojoRechazar = RojoError
+
+// Fondos de las etiquetas de "En conflicto"
+private val FondoLiberado = Color(0xFFDDF1E3)
+private val FondoOcupado = Color(0xFFF9DEDC)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -196,16 +205,15 @@ private fun TarjetaSolicitud(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
-                if (item.superpuestas > 0) {
-                    Surface(color = Color(0xFFFFE8B0), shape = RoundedCornerShape(50)) {
-                        Text(
-                            "Coincide con ${item.superpuestas}",
-                            color = Color(0xFF5C3D00),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
-                    }
+                when {
+                    solicitud.estado == EstadoSolicitud.EN_CONFLICTO ->
+                        if (item.espacioLibre) {
+                            EtiquetaChica("Espacio liberado", FondoLiberado, VerdeExito)
+                        } else {
+                            EtiquetaChica("Espacio ocupado", FondoOcupado, RojoError)
+                        }
+                    item.superpuestas > 0 ->
+                        EtiquetaChica("Coincide con ${item.superpuestas}", Color(0xFFFFE8B0), Color(0xFF5C3D00))
                 }
             }
             Text("${item.detalle.horario()} · ${solicitud.actividad}", style = MaterialTheme.typography.bodyMedium)
@@ -226,7 +234,9 @@ private fun TarjetaSolicitud(
                             onRechazar(item)
                         },
                     )
-                    if (solicitud.estado == EstadoSolicitud.PENDIENTE) {
+                    // Pendiente: siempre. En conflicto: solo si el espacio ya se liberó
+                    val puedeConfirmar = solicitud.estado == EstadoSolicitud.PENDIENTE || item.espacioLibre
+                    if (puedeConfirmar) {
                         BotonAccion(
                             icono = Icons.Filled.Check,
                             descripcion = "Confirmar",
@@ -242,6 +252,20 @@ private fun TarjetaSolicitud(
                 Text("Estado: ${solicitud.estado.etiqueta}", style = MaterialTheme.typography.labelLarge)
             }
         }
+    }
+}
+
+// Etiqueta redondeada pequeña ("Coincide con 2", "Espacio liberado"...)
+@Composable
+private fun EtiquetaChica(texto: String, fondo: Color, colorTexto: Color) {
+    Surface(color = fondo, shape = RoundedCornerShape(50)) {
+        Text(
+            texto,
+            color = colorTexto,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+        )
     }
 }
 
@@ -339,6 +363,12 @@ private fun DialogoConflicto(
                     "${estado.enConflicto.size} solicitud(es) pendiente(s) pedían el mismo espacio " +
                         "en ese horario. ¿Qué quieres hacer con ellas?"
                 )
+                Text(
+                    "Si las dejas en espera, podrás confirmar una de ellas más adelante " +
+                        "si la reserva confirmada se cancela.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         },
         confirmButton = {
@@ -351,7 +381,7 @@ private fun DialogoConflicto(
                 onClick = onMarcar,
                 border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
             ) {
-                Text("Marcar en conflicto")
+                Text("Dejar en espera")
             }
         },
     )

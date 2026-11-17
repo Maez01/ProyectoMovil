@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import cl.therionlabs.espacios.data.repository.Resultado
 import cl.therionlabs.espacios.data.repository.SolicitudRepository
 import cl.therionlabs.espacios.domain.EstadoSolicitud
+import cl.therionlabs.espacios.domain.DetectorConflictos
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -50,12 +52,27 @@ class SolicitudesViewModel(
     val mensaje: StateFlow<String?> = _mensaje.asStateFlow()
 
     private fun observarItems(estado: EstadoSolicitud): Flow<List<SolicitudItem>> =
-        if (estado == EstadoSolicitud.PENDIENTE) {
-            repo.observarPendientesConCoincidencias()
-                .map { lista -> lista.map { (detalle, n) -> SolicitudItem(detalle, n) } }
-        } else {
-            repo.observarPorEstado(estado)
-                .map { lista -> lista.map { SolicitudItem(it, 0) } }
+        when (estado) {
+            EstadoSolicitud.PENDIENTE ->
+                repo.observarPendientesConCoincidencias()
+                    .map { lista -> lista.map { (detalle, n) -> SolicitudItem(detalle, n) } }
+
+            // En conflicto: además se revisa si el espacio ya quedó libre (p. ej. el relator canceló)
+            EstadoSolicitud.EN_CONFLICTO ->
+                combine(repo.observarPorEstado(estado), repo.observarTodas()) { enConflicto, todas ->
+                    val reservas = todas.map { it.solicitud }
+                    enConflicto.map { detalle ->
+                        SolicitudItem(
+                            detalle = detalle,
+                            superpuestas = 0,
+                            espacioLibre = !DetectorConflictos.existeTope(detalle.solicitud, reservas),
+                        )
+                    }
+                }
+
+            else ->
+                repo.observarPorEstado(estado)
+                    .map { lista -> lista.map { SolicitudItem(it, 0) } }
         }
 
     // ---------- Acciones ----------
@@ -95,7 +112,7 @@ class SolicitudesViewModel(
             _mensaje.value = if (rechazar) {
                 "Confirmada. $n solicitud(es) rechazadas por tope de horario"
             } else {
-                "Confirmada. $n solicitud(es) quedaron en conflicto"
+                "Confirmada. $n solicitud(es) quedaron en espera"
             }
         }
     }
