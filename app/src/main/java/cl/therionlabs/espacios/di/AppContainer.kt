@@ -5,6 +5,7 @@ import cl.therionlabs.espacios.data.local.DatosSemilla
 import cl.therionlabs.espacios.data.repository.RelatorRepository
 import cl.therionlabs.espacios.data.repository.SolicitudRepository
 import cl.therionlabs.espacios.data.repository.UsuarioRepository
+import cl.therionlabs.espacios.data.repository.EspacioRepository
 
 class AppContainer(context: Context){
 
@@ -13,6 +14,7 @@ class AppContainer(context: Context){
     val usuarioRepository = UsuarioRepository(db.usuarioDao())
     val solicitudRepository = SolicitudRepository(db)
     val relatorRepository = RelatorRepository(db)
+    val espacioRepository = EspacioRepository(db.espacioDao())
 
     suspend fun  prepararDatos() = DatosSemilla.poblarSiVacia(db)
 }

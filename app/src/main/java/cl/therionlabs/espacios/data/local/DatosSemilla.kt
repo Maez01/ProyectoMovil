@@ -21,12 +21,12 @@ object DatosSemilla {
     }
 
     private fun usuarios() = listOf(
-        UsuarioEntity(1, "Administrador Demo", "admin@therionlabs.cl", "admin123", Rol.ADMINISTRADOR),
-        UsuarioEntity(2, "Coordinador Demo", "coordinador@therionlabs.cl", "coord123", Rol.COORDINADOR),
-        UsuarioEntity(3, "Relator Demo Uno", "relator1@therionlabs.cl", "relator123", Rol.RELATOR),
-        UsuarioEntity(4, "Relator Demo Dos", "relator2@therionlabs.cl", "relator123", Rol.RELATOR),
-        UsuarioEntity(5, "Relator Demo Tres", "relator3@therionlabs.cl", "relator123", Rol.RELATOR),
-        UsuarioEntity(6, "Relator Inactivo", "inactivo@therionlabs.cl", "relator123", Rol.RELATOR, activo = false),
+        UsuarioEntity(1, "Administrador Demo", "admin@duocuc.cl", "admin123", Rol.ADMINISTRADOR),
+        UsuarioEntity(2, "Coordinador Demo", "coordinador@duocuc.cl", "coord123", Rol.COORDINADOR),
+        UsuarioEntity(3, "Relator Demo Uno", "relator1@duocuc.cl", "relator123", Rol.RELATOR),
+        UsuarioEntity(4, "Relator Demo Dos", "relator2@duocuc.cl", "relator123", Rol.RELATOR),
+        UsuarioEntity(5, "Relator Demo Tres", "relator3@duocuc.cl", "relator123", Rol.RELATOR),
+        UsuarioEntity(6, "Relator Inactivo", "inactivo@duocuc.cl", "relator123", Rol.RELATOR, activo = false),
     )
 
     private fun espacios() = listOf(
