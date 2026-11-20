@@ -1,9 +1,11 @@
 package cl.duocuc.reservas.controller;
 
+import cl.duocuc.reservas.dto.CancelacionRequest;
 import cl.duocuc.reservas.dto.RechazoRequest;
 import cl.duocuc.reservas.dto.ResultadoConfirmacion;
 import cl.duocuc.reservas.model.EstadoSolicitud;
 import cl.duocuc.reservas.model.Solicitud;
+import cl.duocuc.reservas.service.ControlAsistenciaService;
 import cl.duocuc.reservas.service.SolicitudService;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -12,6 +14,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/solicitudes")
@@ -20,9 +23,11 @@ public class SolicitudController {
     private static final String GESTORES = "hasAnyRole('COORDINADOR','ADMIN')";
 
     private final SolicitudService service;
+    private final ControlAsistenciaService controlAsistencia;
 
-    public SolicitudController(SolicitudService service) {
+    public SolicitudController(SolicitudService service, ControlAsistenciaService controlAsistencia) {
         this.service = service;
+        this.controlAsistencia = controlAsistencia;
     }
 
     // ---------- Coordinador / Admin ----------
@@ -71,6 +76,21 @@ public class SolicitudController {
     @PreAuthorize(GESTORES)
     public Solicitud rechazarCancelacion(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
         return service.rechazarCancelacion(id, idUsuario(jwt));
+    }
+
+    @PutMapping("/{id}/cancelar-por-gestor")
+    @PreAuthorize(GESTORES)
+    public Solicitud cancelarPorGestor(@PathVariable Long id,
+                                       @Valid @RequestBody CancelacionRequest body,
+                                       @AuthenticationPrincipal Jwt jwt) {
+        return service.cancelarPorGestor(id, idUsuario(jwt), body.motivo());
+    }
+
+    // Ejecutar a mano la revisión de reservas no utilizadas (para probar y para la presentación)
+    @PostMapping("/revisar-no-utilizadas")
+    @PreAuthorize(GESTORES)
+    public Map<String, Integer> revisarNoUtilizadas() {
+        return Map.of("marcadas", controlAsistencia.marcarNoUtilizadas());
     }
 
     // ---------- Relator (los agrega B aquí abajo) ----------

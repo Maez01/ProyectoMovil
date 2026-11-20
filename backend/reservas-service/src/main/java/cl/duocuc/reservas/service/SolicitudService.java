@@ -104,6 +104,23 @@ public class SolicitudService {
         return repo.save(solicitud);
     }
 
+    // ---------- Coordinador: cancelar por su cuenta (licencia, urgencia, sala con problemas) ----------
+
+    public Solicitud cancelarPorGestor(Long id, Long gestorId, String motivo) {
+        if (motivo == null || motivo.isBlank()) {
+            throw new ReglaNegocioException("Debes ingresar el motivo de la cancelación");
+        }
+        Solicitud solicitud = obtener(id);
+        if (solicitud.getEstado() != EstadoSolicitud.CONFIRMADA
+                && solicitud.getEstado() != EstadoSolicitud.CANCELACION_SOLICITADA) {
+            throw new ReglaNegocioException("Solo se pueden cancelar reservas confirmadas");
+        }
+        solicitud.setEstado(EstadoSolicitud.CANCELADA);
+        solicitud.setMotivo(motivo.trim());
+        solicitud.setGestionadaPorId(gestorId);
+        return repo.save(solicitud);
+    }
+
     // ---------- Apoyo ----------
 
     private List<Solicitud> delMismoDia(Solicitud solicitud) {
