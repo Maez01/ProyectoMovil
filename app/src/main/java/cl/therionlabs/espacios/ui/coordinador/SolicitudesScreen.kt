@@ -101,6 +101,11 @@ fun SolicitudesScreen(
     onMarcarConflictos: () -> Unit = {},
     onAprobarCancelacion: (SolicitudItem) -> Unit = {},
     onRechazarCancelacion: (SolicitudItem) -> Unit = {},
+    onCancelarReserva: (SolicitudItem) -> Unit = {},
+    dialogoCancelacion: RechazoUiState? = null,
+    onMotivoCancelacionChange: (String) -> Unit = {},
+    onEnviarCancelacion: () -> Unit = {},
+    onCerrarCancelacion: () -> Unit = {},
     onCerrarSesion: (() -> Unit)? = null,
 ) {
     Scaffold(
@@ -139,6 +144,7 @@ fun SolicitudesScreen(
                             onRechazar = onRechazar,
                             onAprobarCancelacion = onAprobarCancelacion,
                             onRechazarCancelacion = onRechazarCancelacion,
+                            onCancelarReserva = onCancelarReserva,
                             modifier = Modifier.animateItem(),
                         )
                     }
@@ -153,6 +159,19 @@ fun SolicitudesScreen(
             onMotivoChange = onMotivoChange,
             onEnviar = onEnviarRechazo,
             onCancelar = onCancelarRechazo,
+        )
+    }
+
+    dialogoCancelacion?.let { estado ->
+        DialogoRechazo(
+            estado = estado,
+            onMotivoChange = onMotivoCancelacionChange,
+            onEnviar = onEnviarCancelacion,
+            onCancelar = onCerrarCancelacion,
+            titulo = "Cancelar reserva confirmada",
+            etiquetaMotivo = "Motivo de la cancelación",
+            textoBoton = "Cancelar reserva",
+            textoCerrar = "Volver",
         )
     }
 
@@ -173,7 +192,6 @@ private fun FiltrosEstado(filtro: EstadoSolicitud, onCambiarFiltro: (EstadoSolic
         EstadoSolicitud.RECHAZADA,
         EstadoSolicitud.EN_CONFLICTO,
         EstadoSolicitud.CANCELACION_SOLICITADA,
-
     )
     Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -196,6 +214,7 @@ private fun TarjetaSolicitud(
     onRechazar: (SolicitudItem) -> Unit,
     onAprobarCancelacion: (SolicitudItem) -> Unit,
     onRechazarCancelacion: (SolicitudItem) -> Unit,
+    onCancelarReserva: (SolicitudItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val solicitud = item.detalle.solicitud
@@ -286,6 +305,15 @@ private fun TarjetaSolicitud(
                         },
                     )
                 }
+            } else if (solicitud.estado == EstadoSolicitud.CONFIRMADA) {
+                Text("Estado: ${solicitud.estado.etiqueta}", style = MaterialTheme.typography.labelLarge)
+                // Emergencia (licencia, sala con problemas...): el coordinador cancela con motivo
+                TextButton(
+                    onClick = { onCancelarReserva(item) },
+                    modifier = Modifier.align(Alignment.End),
+                ) {
+                    Text("Cancelar reserva", color = RojoRechazar)
+                }
             } else {
                 Text("Estado: ${solicitud.estado.etiqueta}", style = MaterialTheme.typography.labelLarge)
             }
@@ -337,18 +365,22 @@ private fun DialogoRechazo(
     onMotivoChange: (String) -> Unit,
     onEnviar: () -> Unit,
     onCancelar: () -> Unit,
+    titulo: String = "Rechazar solicitud",
+    etiquetaMotivo: String = "Motivo del rechazo",
+    textoBoton: String = "Rechazar",
+    textoCerrar: String = "Cancelar",
 ) {
     AlertDialog(
         onDismissRequest = onCancelar,
         icon = { Icon(Icons.Filled.Warning, contentDescription = null) },
-        title = { Text("Rechazar solicitud") },
+        title = { Text(titulo) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("${estado.item.detalle.espacio.codigo} · ${estado.item.detalle.horario()}")
                 OutlinedTextField(
                     value = estado.motivo,
                     onValueChange = onMotivoChange,
-                    label = { Text("Motivo del rechazo") },
+                    label = { Text(etiquetaMotivo) },
                     leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
                     isError = estado.error != null,
                     minLines = 2,
@@ -376,10 +408,10 @@ private fun DialogoRechazo(
         },
         confirmButton = {
             Button(onClick = onEnviar, colors = ButtonDefaults.buttonColors(containerColor = RojoRechazar)) {
-                Text("Rechazar")
+                Text(textoBoton)
             }
         },
-        dismissButton = { TextButton(onClick = onCancelar) { Text("Cancelar") } },
+        dismissButton = { TextButton(onClick = onCancelar) { Text(textoCerrar) } },
     )
 }
 

@@ -8,8 +8,10 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -28,6 +30,7 @@ class CatalogoViewModelTest {
 
     private val repo = mockk<EspacioRepository>()
     private lateinit var vm: CatalogoViewModel
+    private val errorRepo = MutableStateFlow<String?>(null)
 
     @Before
     fun preparar() {
@@ -38,6 +41,8 @@ class CatalogoViewModelTest {
                 espacio(3, "B-AUDITORIO", zona = "Edificio B"),
             )
         )
+        every { repo.error } returns errorRepo
+
         vm = CatalogoViewModel(repo)
     }
 
@@ -116,5 +121,21 @@ class CatalogoViewModelTest {
         vm.mensajeMostrado()
 
         assertNull(vm.mensaje.value)
+    }
+
+    @Test
+    fun errorDelRepositorio_seMuestraEnLaPantalla() = runTest {
+        errorRepo.value = "No se pudo conectar con el servidor"
+
+        assertEquals("No se pudo conectar con el servidor", vm.error.value)
+    }
+
+    @Test
+    fun reintentar_pideRecargarAlRepositorio() = runTest {
+        every { repo.recargar() } just Runs
+
+        vm.reintentar()
+
+        verify { repo.recargar() }
     }
 }

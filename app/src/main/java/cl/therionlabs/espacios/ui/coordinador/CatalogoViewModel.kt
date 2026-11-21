@@ -24,6 +24,14 @@ class CatalogoViewModel(private val repo: EspacioRepository) : ViewModel() {
     private val _mensaje = MutableStateFlow<String?>(null)
     val mensaje: StateFlow<String?> = _mensaje.asStateFlow()
 
+    // Error al cargar la lista desde el backend (null = sin error)
+    val error: StateFlow<String?> = repo.error
+
+    // Vuelve a pedir la lista al backend (botón "Reintentar")
+    fun reintentar() {
+        repo.recargar()
+    }
+
     // Une la lista de la BD con el texto: cada vez que cambia uno, se vuelve a filtrar
     val espacios: StateFlow<List<EspacioEntity>> =
         combine(repo.observarTodos(), _busqueda) { lista, texto ->
