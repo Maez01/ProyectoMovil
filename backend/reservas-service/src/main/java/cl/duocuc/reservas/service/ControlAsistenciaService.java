@@ -23,13 +23,16 @@ public class ControlAsistenciaService {
     private final SolicitudRepository repo;
     private final Clock reloj;
     private final int toleranciaMinutos;
+    private final Notificador notificador;
 
     public ControlAsistenciaService(SolicitudRepository repo,
                                     Clock reloj,
-                                    @Value("${app.no-utilizada.tolerancia-minutos:15}") int toleranciaMinutos) {
+                                    @Value("${app.no-utilizada.tolerancia-minutos:15}") int toleranciaMinutos,
+                                    Notificador notificador) {
         this.repo = repo;
         this.reloj = reloj;
         this.toleranciaMinutos = toleranciaMinutos;
+        this.notificador = notificador;
     }
 
     // Se ejecuta sola cada 5 minutos (configurable), partiendo 30 segundos después de arrancar
@@ -55,6 +58,10 @@ public class ControlAsistenciaService {
         }
         repo.saveAll(vencidas);
 
+        for (Solicitud s : vencidas) {
+            notificador.enviar(Notificador.temaDe(s), "Reserva no utilizada",
+                    "No se confirmó el uso de " + Notificador.describir(s) + ". El espacio quedó liberado");
+        }
         if (!vencidas.isEmpty()) {
             log.info("{} reserva(s) marcadas como no utilizadas", vencidas.size());
         }
