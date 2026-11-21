@@ -13,9 +13,6 @@ import java.util.List;
 @Component
 public class DatosIniciales implements ApplicationRunner {
 
-    // Misma clave para todos los usuarios de prueba (solo desarrollo y demo)
-    private static final String CLAVE_DEMO = "duoc1234";
-
     private final UsuarioRepository repo;
     private final PasswordEncoder encoder;
 
@@ -24,20 +21,22 @@ public class DatosIniciales implements ApplicationRunner {
         this.encoder = encoder;
     }
 
-    // Con la tabla vacía, se insertan en este orden y quedan con ids 1 a 5
+    // Mismos usuarios y contraseñas que DatosSemilla de la app. Con la tabla vacía quedan con ids 1 a 6
     // (los mismos que usan las solicitudes de prueba de reservas-service)
     @Override
     public void run(ApplicationArguments args) {
         if (repo.count() > 0) {
             return;
         }
-        String clave = encoder.encode(CLAVE_DEMO);
+        Usuario inactivo = new Usuario("Relator Inactivo", "inactivo@duocuc.cl", encoder.encode("relator123"), Rol.RELATOR);
+        inactivo.setActivo(false);
         repo.saveAll(List.of(
-                new Usuario("Administrador Demo", "admin@duocuc.cl", clave, Rol.ADMIN),
-                new Usuario("Coordinador Demo", "coordinador@duocuc.cl", clave, Rol.COORDINADOR),
-                new Usuario("Relator Demo Uno", "relator1@duocuc.cl", clave, Rol.RELATOR),
-                new Usuario("Relator Demo Dos", "relator2@duocuc.cl", clave, Rol.RELATOR),
-                new Usuario("Relator Demo Tres", "relator3@duocuc.cl", clave, Rol.RELATOR)
+                new Usuario("Administrador Demo", "admin@duocuc.cl", encoder.encode("admin123"), Rol.ADMIN),
+                new Usuario("Coordinador Demo", "coordinador@duocuc.cl", encoder.encode("coord123"), Rol.COORDINADOR),
+                new Usuario("Relator Demo Uno", "relator1@duocuc.cl", encoder.encode("relator123"), Rol.RELATOR),
+                new Usuario("Relator Demo Dos", "relator2@duocuc.cl", encoder.encode("relator123"), Rol.RELATOR),
+                new Usuario("Relator Demo Tres", "relator3@duocuc.cl", encoder.encode("relator123"), Rol.RELATOR),
+                inactivo
         ));
     }
 }
