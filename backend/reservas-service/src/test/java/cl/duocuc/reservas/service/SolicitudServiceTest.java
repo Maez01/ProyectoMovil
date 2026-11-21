@@ -1,0 +1,288 @@
+package cl.duocuc.reservas.service;
+
+import cl.duocuc.reservas.dto.ResultadoConfirmacion;
+import cl.duocuc.reservas.exception.RecursoNoEncontradoException;
+import cl.duocuc.reservas.exception.ReglaNegocioException;
+import cl.duocuc.reservas.model.Espacio;
+import cl.duocuc.reservas.model.EstadoSolicitud;
+import cl.duocuc.reservas.model.Solicitud;
+import cl.duocuc.reservas.repository.SolicitudRepository;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class SolicitudServiceTest {
+
+    private static final LocalDate FECHA = LocalDate.of(2026, 12, 4);
+    private static final Long GESTOR = 2L;
+
+    @Mock
+    private SolicitudRepository repo;
+
+    @InjectMocks
+    private SolicitudService service;
+
+    // ---------- Apoyo ----------
+
+    private Solicitud solicitud(Long id, long espacioId, int inicio, int fin, EstadoSolicitud estado) {
+        Espacio espacio = new Espacio();
+        espacio.setId(espacioId);
+        espacio.setCodigo("SALA-" + espacioId);
+
+        Solicitud s = new Solicitud();
+        s.setId(id);
+        s.setEspacio(espacio);
+        s.setRelatorId(3L);
+        s.setRelatorNombre("Relator Demo Uno");
+        s.setFecha(FECHA);
+        s.setModuloInicio(inicio);
+        s.setModuloFin(fin);
+        s.setActividad("Actividad " + id);
+        s.setEstado(estado);
+        return s;
+    }
+
+    // Prepara findById y la búsqueda de las solicitudes del mismo día y sala
+    private void prepararDia(Solicitud principal, Solicitud... delDia) {
+        when(repo.findById(principal.getId())).thenReturn(Optional.of(principal));
+        when(repo.findByEspacioIdAndFecha(principal.getEspacio().getId(), FECHA)).thenReturn(List.of(delDia));
+    }
+
+    private void guardarDevuelveLoMismo() {
+        when(repo.save(any(Solicitud.class))).thenAnswer(inv -> inv.getArgument(0));
+    }
+
+    // ---------- listar / obtener ----------
+
+    @Test
+    void listar_sinEstado_traeTodas() {
+        List<Solicitud> todas = List.of(solicitud(1L, 1, 1, 2, EstadoSolicitud.PENDIENTE));
+        when(repo.findAllByOrderByFechaAscModuloInicioAsc()).thenReturn(todas);
+
+        assertEquals(todas, service.listar(null));
+        verify(repo, never()).findByEstadoOrderByFechaAscModuloInicioAsc(any());
+    }
+
+    @Test
+    void listar_conEstado_filtra() {
+        List<Solicitud> pendientes = List.of(solicitud(1L, 1, 1, 2, EstadoSolicitud.PENDIENTE));
+        when(repo.findByEstadoOrderByFechaAscModuloInicioAsc(EstadoSolicitud.PENDIENTE)).thenReturn(pendientes);
+
+        assertEquals(pendientes, service.listar(EstadoSolicitud.PENDIENTE));
+        verify(repo, never()).findAllByOrderByFechaAscModuloInicioAsc();
+    }
+
+    @Test
+    void obtener_inexistente_lanza404() {
+        when(repo.findById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(RecursoNoEncontradoException.class, () -> service.obtener(99L));
+    }
+
+    // ---------- confirmar ----------
+
+    @Test
+    void confirmar_sinConflictos_quedaConfirmada() {
+        Solicitud s = solicitud(1L, 1, 3, 4, EstadoSolicitud.PENDIENTE);
+        Solicitud otraHora = solicitud(2L, 1, 7, 8, EstadoSolicitud.CONFIRMADA); // no se cruza
+        prepararDia(s, s, otraHora);
+        guardarDevuelveLoMismo();
+
+        ResultadoConfirmacion r = service.confirmar(1L, GESTOR);
+
+        assertEquals(EstadoSolicitud.CONFIRMADA, r.solicitud().getEstado());
+        assertEquals(GESTOR, r.solicitud().getGestionadaPorId());
+        assertTrue(r.enConflicto().isEmpty());
+    }
+
+    @Test
+    void confirmar_conPendientesQueChocan_lasDevuelveEnConflicto() {
+        Solicitud s = solicitud(1L, 1, 3, 5, EstadoSolicitud.PENDIENTE);
+        Solicitud choca = solicitud(2L, 1, 4, 5, EstadoSolicitud.PENDIENTE);
+        Solicitud noChoca = solicitud(3L, 1, 10, 11, EstadoSolicitud.PENDIENTE);
+        prepararDia(s, s, choca, noChoca);
+        guardarDevuelveLoMismo();
+
+        ResultadoConfirmacion r = service.confirmar(1L, GESTOR);
+
+        assertEquals(List.of(choca), r.enConflicto());
+    }
+
+    @Test
+    void confirmar_desdeEnEspera_tambienSePuede() {
+        Solicitud s = solicitud(1L, 1, 3, 4, EstadoSolicitud.EN_CONFLICTO);
+        prepararDia(s, s);
+        guardarDevuelveLoMismo();
+
+        assertEquals(EstadoSolicitud.CONFIRMADA, service.confirmar(1L, GESTOR).solicitud().getEstado());
+    }
+
+    @Test
+    void confirmar_conTope_lanzaReglaNegocio() {
+        Solicitud s = solicitud(1L, 1, 3, 4, EstadoSolicitud.PENDIENTE);
+        Solicitud yaConfirmada = solicitud(2L, 1, 4, 5, EstadoSolicitud.CONFIRMADA); // comparte el módulo 4
+        prepararDia(s, s, yaConfirmada);
+
+        assertThrows(ReglaNegocioException.class, () -> service.confirmar(1L, GESTOR));
+        assertEquals(EstadoSolicitud.PENDIENTE, s.getEstado());
+        verify(repo, never()).save(any());
+    }
+
+    @Test
+    void confirmar_yaGestionada_lanzaReglaNegocio() {
+        Solicitud s = solicitud(1L, 1, 3, 4, EstadoSolicitud.RECHAZADA);
+        when(repo.findById(1L)).thenReturn(Optional.of(s));
+
+        assertThrows(ReglaNegocioException.class, () -> service.confirmar(1L, GESTOR));
+        verify(repo, never()).save(any());
+    }
+
+    // ---------- resolverConflictos ----------
+
+    @Test
+    void resolverConflictos_rechazar_rechazaLasQueChocan() {
+        Solicitud confirmada = solicitud(1L, 1, 3, 5, EstadoSolicitud.CONFIRMADA);
+        Solicitud choca = solicitud(2L, 1, 4, 4, EstadoSolicitud.PENDIENTE);
+        prepararDia(confirmada, confirmada, choca);
+        when(repo.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
+
+        List<Solicitud> resultado = service.resolverConflictos(1L, true, GESTOR);
+
+        assertEquals(1, resultado.size());
+        assertEquals(EstadoSolicitud.RECHAZADA, choca.getEstado());
+        assertEquals("Espacio asignado a otra solicitud", choca.getMotivo());
+        assertEquals(GESTOR, choca.getGestionadaPorId());
+    }
+
+    @Test
+    void resolverConflictos_noRechazar_lasDejaEnEspera() {
+        Solicitud confirmada = solicitud(1L, 1, 3, 5, EstadoSolicitud.CONFIRMADA);
+        Solicitud choca = solicitud(2L, 1, 5, 6, EstadoSolicitud.PENDIENTE);
+        prepararDia(confirmada, confirmada, choca);
+        when(repo.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
+
+        service.resolverConflictos(1L, false, GESTOR);
+
+        assertEquals(EstadoSolicitud.EN_CONFLICTO, choca.getEstado());
+        assertNull(choca.getMotivo());
+    }
+
+    @Test
+    void resolverConflictos_solicitudNoConfirmada_lanzaReglaNegocio() {
+        when(repo.findById(1L)).thenReturn(Optional.of(solicitud(1L, 1, 3, 4, EstadoSolicitud.PENDIENTE)));
+
+        assertThrows(ReglaNegocioException.class, () -> service.resolverConflictos(1L, true, GESTOR));
+        verify(repo, never()).saveAll(anyList());
+    }
+
+    // ---------- rechazar ----------
+
+    @Test
+    void rechazar_conMotivo_quedaRechazada() {
+        Solicitud s = solicitud(1L, 1, 3, 4, EstadoSolicitud.PENDIENTE);
+        when(repo.findById(1L)).thenReturn(Optional.of(s));
+        guardarDevuelveLoMismo();
+
+        Solicitud r = service.rechazar(1L, GESTOR, "  Sala en mantención  ");
+
+        assertEquals(EstadoSolicitud.RECHAZADA, r.getEstado());
+        assertEquals("Sala en mantención", r.getMotivo());
+        assertEquals(GESTOR, r.getGestionadaPorId());
+    }
+
+    @Test
+    void rechazar_sinMotivo_lanzaReglaNegocio() {
+        assertThrows(ReglaNegocioException.class, () -> service.rechazar(1L, GESTOR, "   "));
+        assertThrows(ReglaNegocioException.class, () -> service.rechazar(1L, GESTOR, null));
+        verifyNoInteractions(repo);
+    }
+
+    @Test
+    void rechazar_yaGestionada_lanzaReglaNegocio() {
+        when(repo.findById(1L)).thenReturn(Optional.of(solicitud(1L, 1, 3, 4, EstadoSolicitud.CONFIRMADA)));
+
+        assertThrows(ReglaNegocioException.class, () -> service.rechazar(1L, GESTOR, "Motivo"));
+        verify(repo, never()).save(any());
+    }
+
+    // ---------- cancelaciones pedidas por el relator ----------
+
+    @Test
+    void aprobarCancelacion_quedaCancelada() {
+        Solicitud s = solicitud(1L, 1, 3, 4, EstadoSolicitud.CANCELACION_SOLICITADA);
+        when(repo.findById(1L)).thenReturn(Optional.of(s));
+        guardarDevuelveLoMismo();
+
+        Solicitud r = service.aprobarCancelacion(1L, GESTOR);
+
+        assertEquals(EstadoSolicitud.CANCELADA, r.getEstado());
+        assertEquals(GESTOR, r.getGestionadaPorId());
+    }
+
+    @Test
+    void rechazarCancelacion_vuelveAConfirmada() {
+        Solicitud s = solicitud(1L, 1, 3, 4, EstadoSolicitud.CANCELACION_SOLICITADA);
+        when(repo.findById(1L)).thenReturn(Optional.of(s));
+        guardarDevuelveLoMismo();
+
+        assertEquals(EstadoSolicitud.CONFIRMADA, service.rechazarCancelacion(1L, GESTOR).getEstado());
+    }
+
+    @Test
+    void aprobarCancelacion_sinCancelacionPendiente_lanzaReglaNegocio() {
+        when(repo.findById(1L)).thenReturn(Optional.of(solicitud(1L, 1, 3, 4, EstadoSolicitud.CONFIRMADA)));
+
+        assertThrows(ReglaNegocioException.class, () -> service.aprobarCancelacion(1L, GESTOR));
+        verify(repo, never()).save(any());
+    }
+
+    // ---------- cancelar por gestor ----------
+
+    @Test
+    void cancelarPorGestor_confirmada_quedaCanceladaConMotivo() {
+        Solicitud s = solicitud(1L, 1, 3, 4, EstadoSolicitud.CONFIRMADA);
+        when(repo.findById(1L)).thenReturn(Optional.of(s));
+        guardarDevuelveLoMismo();
+
+        Solicitud r = service.cancelarPorGestor(1L, GESTOR, " Relator con licencia ");
+
+        assertEquals(EstadoSolicitud.CANCELADA, r.getEstado());
+        assertEquals("Relator con licencia", r.getMotivo());
+    }
+
+    @Test
+    void cancelarPorGestor_conCancelacionSolicitada_tambienSePuede() {
+        Solicitud s = solicitud(1L, 1, 3, 4, EstadoSolicitud.CANCELACION_SOLICITADA);
+        when(repo.findById(1L)).thenReturn(Optional.of(s));
+        guardarDevuelveLoMismo();
+
+        assertEquals(EstadoSolicitud.CANCELADA, service.cancelarPorGestor(1L, GESTOR, "Urgencia").getEstado());
+    }
+
+    @Test
+    void cancelarPorGestor_sinMotivo_lanzaReglaNegocio() {
+        assertThrows(ReglaNegocioException.class, () -> service.cancelarPorGestor(1L, GESTOR, ""));
+        assertThrows(ReglaNegocioException.class, () -> service.cancelarPorGestor(1L, GESTOR, null));
+        verifyNoInteractions(repo);
+    }
+
+    @Test
+    void cancelarPorGestor_pendiente_lanzaReglaNegocio() {
+        when(repo.findById(1L)).thenReturn(Optional.of(solicitud(1L, 1, 3, 4, EstadoSolicitud.PENDIENTE)));
+
+        assertThrows(ReglaNegocioException.class, () -> service.cancelarPorGestor(1L, GESTOR, "Motivo"));
+        verify(repo, never()).save(any());
+    }
+}

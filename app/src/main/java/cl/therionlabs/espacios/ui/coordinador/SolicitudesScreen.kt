@@ -1,6 +1,11 @@
 package cl.therionlabs.espacios.ui.coordinador
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,8 +26,17 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -43,15 +57,32 @@ import cl.therionlabs.espacios.data.local.entity.UsuarioEntity
 import cl.therionlabs.espacios.domain.EstadoSolicitud
 import cl.therionlabs.espacios.domain.Rol
 import cl.therionlabs.espacios.ui.theme.TherionEspaciosTheme
+import cl.therionlabs.espacios.ui.theme.RojoError
+import cl.therionlabs.espacios.ui.theme.VerdeExito
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-data class SolicitudItem(val detalle: SolicitudDetalle, val superpuestas: Int)
+// espacioLibre solo se usa en "En conflicto": true si la reserva que lo bloqueaba ya no existe
+data class SolicitudItem(
+    val detalle: SolicitudDetalle,
+    val superpuestas: Int,
+    val espacioLibre: Boolean = true,
+)
 
 data class RechazoUiState(val item: SolicitudItem, val motivo: String = "", val error: String? = null)
 
+data class ConflictoUiState(val confirmada: SolicitudItem, val enConflicto: List<SolicitudEntity>)
+
 private val formatoFecha = DateTimeFormatter.ofPattern("EEE dd MMM", Locale.forLanguageTag("es-CL"))
+
+// Colores de los botones de acción (definidos en ui/theme/Color.kt)
+private val VerdeAceptar = VerdeExito
+private val RojoRechazar = RojoError
+
+// Fondos de las etiquetas de "En conflicto"
+private val FondoLiberado = Color(0xFFDDF1E3)
+private val FondoOcupado = Color(0xFFF9DEDC)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,14 +96,26 @@ fun SolicitudesScreen(
     onMotivoChange: (String) -> Unit = {},
     onEnviarRechazo: () -> Unit = {},
     onCancelarRechazo: () -> Unit = {},
+    avisoConflicto: ConflictoUiState? = null,
+    onRechazarConflictos: () -> Unit = {},
+    onMarcarConflictos: () -> Unit = {},
+    onCerrarSesion: (() -> Unit)? = null,
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Solicitudes", fontWeight = FontWeight.Bold) },
+                actions = {
+                    if (onCerrarSesion != null) {
+                        IconButton(onClick = onCerrarSesion) {
+                            Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = "Cerrar sesión")
+                        }
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = MaterialTheme.colorScheme.onPrimary,
+                    actionIconContentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
             )
         },
@@ -108,12 +151,28 @@ fun SolicitudesScreen(
             onCancelar = onCancelarRechazo,
         )
     }
+
+    avisoConflicto?.let { estado ->
+        DialogoConflicto(
+            estado = estado,
+            onRechazarTodas = onRechazarConflictos,
+            onMarcar = onMarcarConflictos,
+        )
+    }
 }
 
 @Composable
 private fun FiltrosEstado(filtro: EstadoSolicitud, onCambiarFiltro: (EstadoSolicitud) -> Unit) {
-    val opciones = listOf(EstadoSolicitud.PENDIENTE, EstadoSolicitud.CONFIRMADA, EstadoSolicitud.RECHAZADA)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val opciones = listOf(
+        EstadoSolicitud.PENDIENTE,
+        EstadoSolicitud.CONFIRMADA,
+        EstadoSolicitud.RECHAZADA,
+        EstadoSolicitud.EN_CONFLICTO,
+    )
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         opciones.forEach { estado ->
             FilterChip(
                 selected = filtro == estado,
@@ -146,33 +205,91 @@ private fun TarjetaSolicitud(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
-                if (item.superpuestas > 0) {
-                    Surface(color = Color(0xFFFFE8B0), shape = RoundedCornerShape(50)) {
-                        Text(
-                            "Coincide con ${item.superpuestas}",
-                            color = Color(0xFF5C3D00),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
-                    }
+                when {
+                    solicitud.estado == EstadoSolicitud.EN_CONFLICTO ->
+                        if (item.espacioLibre) {
+                            EtiquetaChica("Espacio liberado", FondoLiberado, VerdeExito)
+                        } else {
+                            EtiquetaChica("Espacio ocupado", FondoOcupado, RojoError)
+                        }
+                    item.superpuestas > 0 ->
+                        EtiquetaChica("Coincide con ${item.superpuestas}", Color(0xFFFFE8B0), Color(0xFF5C3D00))
                 }
             }
             Text("${item.detalle.horario()} · ${solicitud.actividad}", style = MaterialTheme.typography.bodyMedium)
             Text("Relator: ${item.detalle.relator.nombre}", style = MaterialTheme.typography.bodySmall)
 
-            if (solicitud.estado == EstadoSolicitud.PENDIENTE) {
+            if (solicitud.estado == EstadoSolicitud.PENDIENTE || solicitud.estado == EstadoSolicitud.EN_CONFLICTO) {
+                val haptico = LocalHapticFeedback.current
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.End),
                 ) {
-                    OutlinedButton(onClick = { onRechazar(item) }) { Text("Rechazar") }
-                    Button(onClick = { onConfirmar(item) }) { Text("Confirmar") }
+                    BotonAccion(
+                        icono = Icons.Filled.Close,
+                        descripcion = "Rechazar",
+                        color = RojoRechazar,
+                        onClick = {
+                            haptico.performHapticFeedback(HapticFeedbackType.Reject)
+                            onRechazar(item)
+                        },
+                    )
+                    // Pendiente: siempre. En conflicto: solo si el espacio ya se liberó
+                    val puedeConfirmar = solicitud.estado == EstadoSolicitud.PENDIENTE || item.espacioLibre
+                    if (puedeConfirmar) {
+                        BotonAccion(
+                            icono = Icons.Filled.Check,
+                            descripcion = "Confirmar",
+                            color = VerdeAceptar,
+                            onClick = {
+                                haptico.performHapticFeedback(HapticFeedbackType.Confirm)
+                                onConfirmar(item)
+                            },
+                        )
+                    }
                 }
             } else {
                 Text("Estado: ${solicitud.estado.etiqueta}", style = MaterialTheme.typography.labelLarge)
             }
         }
+    }
+}
+
+// Etiqueta redondeada pequeña ("Coincide con 2", "Espacio liberado"...)
+@Composable
+private fun EtiquetaChica(texto: String, fondo: Color, colorTexto: Color) {
+    Surface(color = fondo, shape = RoundedCornerShape(50)) {
+        Text(
+            texto,
+            color = colorTexto,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+        )
+    }
+}
+
+// Botón redondo con ícono y una etiqueta pequeña abajo
+@Composable
+private fun BotonAccion(
+    icono: ImageVector,
+    descripcion: String,
+    color: Color,
+    onClick: () -> Unit,
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        FilledIconButton(
+            onClick = onClick,
+            shape = CircleShape,
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = color,
+                contentColor = Color.White,
+            ),
+            modifier = Modifier.size(52.dp),
+        ) {
+            Icon(icono, contentDescription = descripcion, modifier = Modifier.size(28.dp))
+        }
+        Text(descripcion, style = MaterialTheme.typography.labelSmall, color = color)
     }
 }
 
@@ -219,8 +336,54 @@ private fun DialogoRechazo(
                 }
             }
         },
-        confirmButton = { Button(onClick = onEnviar) { Text("Rechazar") } },
+        confirmButton = {
+            Button(onClick = onEnviar, colors = ButtonDefaults.buttonColors(containerColor = RojoRechazar)) {
+                Text("Rechazar")
+            }
+        },
         dismissButton = { TextButton(onClick = onCancelar) { Text("Cancelar") } },
+    )
+}
+
+@Composable
+private fun DialogoConflicto(
+    estado: ConflictoUiState,
+    onRechazarTodas: () -> Unit,
+    onMarcar: () -> Unit,
+) {
+    val detalle = estado.confirmada.detalle
+    AlertDialog(
+        onDismissRequest = {}, // no se cierra tocando afuera: hay que elegir una opción
+        icon = { Icon(Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+        title = { Text("Aviso de conflicto") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Confirmaste ${detalle.espacio.codigo} · ${detalle.horario()}.")
+                Text(
+                    "${estado.enConflicto.size} solicitud(es) pendiente(s) pedían el mismo espacio " +
+                        "en ese horario. ¿Qué quieres hacer con ellas?"
+                )
+                Text(
+                    "Si las dejas en espera, podrás confirmar una de ellas más adelante " +
+                        "si la reserva confirmada se cancela.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = onRechazarTodas, colors = ButtonDefaults.buttonColors(containerColor = RojoRechazar)) {
+                Text("Rechazarlas")
+            }
+        },
+        dismissButton = {
+            OutlinedButton(
+                onClick = onMarcar,
+                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
+            ) {
+                Text("Dejar en espera")
+            }
+        },
     )
 }
 

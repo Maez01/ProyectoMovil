@@ -7,5 +7,5 @@ enum class EstadoSolicitud(val etiqueta: String, val ocupaEspacio: Boolean) {
     RECHAZADA("Rechazada", false),
     NO_UTILIZADA("No utilizada", false),
     CANCELADA("Cancelada", false),
-    EN_CONFLICTO("En conflicto", false),
+    EN_CONFLICTO("En espera", false),
 }

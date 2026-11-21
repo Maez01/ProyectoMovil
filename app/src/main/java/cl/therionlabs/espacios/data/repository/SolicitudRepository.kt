@@ -60,8 +60,8 @@ class SolicitudRepository(private val db: AppDatabase){
     suspend fun confirmar(solicitudId: Long, gestorId: Long): Resultado = db.withTransaction {
         val solicitud = dao.obtenerPorId(solicitudId)
             ?: return@withTransaction Resultado.Error("La solicitud no existe")
-        if(solicitud.estado != EstadoSolicitud.PENDIENTE){
-            return@withTransaction Resultado.Error("Solo se pueden confirmar solicitudes pendientes")
+        if(solicitud.estado != EstadoSolicitud.PENDIENTE && solicitud.estado != EstadoSolicitud.EN_CONFLICTO){
+            return@withTransaction Resultado.Error("Solo se pueden confirmar solicitudes pendientes o en conflicto")
         }
         val delDia = dao.obtenerPorEspacioYFecha(solicitud.espacioId, solicitud.fecha)
         if(DetectorConflictos.existeTope(solicitud, delDia)){

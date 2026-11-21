@@ -1,0 +1,6 @@
+# IntelliJ
+.idea/
+out/
+
+# Compilación de Maven (en cualquier service)
+**/target/
