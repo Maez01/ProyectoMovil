@@ -10,7 +10,7 @@
     <packaging>pom</packaging>
 
     <modules>
-        <!-- <module>usuarios-service</module> -->
+        <module>usuarios-service</module>
         <module>reservas-service</module>
     </modules>
 </project>
