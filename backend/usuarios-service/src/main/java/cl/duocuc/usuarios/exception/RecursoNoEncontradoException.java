@@ -1,4 +1,7 @@
 package cl.duocuc.usuarios.exception;
 
-public class RecursoNoEncontradoException {
+public class RecursoNoEncontradoException extends RuntimeException {
+    public RecursoNoEncontradoException(String mensaje) {
+        super(mensaje);
+    }
 }
