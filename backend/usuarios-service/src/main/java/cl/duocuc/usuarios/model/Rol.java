@@ -1,4 +1,7 @@
 package cl.duocuc.usuarios.model;
 
-public class Rol {
+public enum Rol {
+    ADMIN,
+    COORDINADOR,
+    RELATOR
 }
