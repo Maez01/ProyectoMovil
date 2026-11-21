@@ -99,6 +99,8 @@ fun SolicitudesScreen(
     avisoConflicto: ConflictoUiState? = null,
     onRechazarConflictos: () -> Unit = {},
     onMarcarConflictos: () -> Unit = {},
+    onAprobarCancelacion: (SolicitudItem) -> Unit = {},
+    onRechazarCancelacion: (SolicitudItem) -> Unit = {},
     onCerrarSesion: (() -> Unit)? = null,
 ) {
     Scaffold(
@@ -135,6 +137,8 @@ fun SolicitudesScreen(
                             item = item,
                             onConfirmar = onConfirmar,
                             onRechazar = onRechazar,
+                            onAprobarCancelacion = onAprobarCancelacion,
+                            onRechazarCancelacion = onRechazarCancelacion,
                             modifier = Modifier.animateItem(),
                         )
                     }
@@ -168,6 +172,8 @@ private fun FiltrosEstado(filtro: EstadoSolicitud, onCambiarFiltro: (EstadoSolic
         EstadoSolicitud.CONFIRMADA,
         EstadoSolicitud.RECHAZADA,
         EstadoSolicitud.EN_CONFLICTO,
+        EstadoSolicitud.CANCELACION_SOLICITADA,
+
     )
     Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -188,6 +194,8 @@ private fun TarjetaSolicitud(
     item: SolicitudItem,
     onConfirmar: (SolicitudItem) -> Unit,
     onRechazar: (SolicitudItem) -> Unit,
+    onAprobarCancelacion: (SolicitudItem) -> Unit,
+    onRechazarCancelacion: (SolicitudItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val solicitud = item.detalle.solicitud
@@ -247,6 +255,36 @@ private fun TarjetaSolicitud(
                             },
                         )
                     }
+                }
+            } else if (solicitud.estado == EstadoSolicitud.CANCELACION_SOLICITADA) {
+                Text(
+                    "El relator pidió cancelar esta reserva confirmada.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                val haptico = LocalHapticFeedback.current
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.End),
+                ) {
+                    BotonAccion(
+                        icono = Icons.Filled.Close,
+                        descripcion = "Rechazar",
+                        color = RojoRechazar,
+                        onClick = {
+                            haptico.performHapticFeedback(HapticFeedbackType.Reject)
+                            onRechazarCancelacion(item)
+                        },
+                    )
+                    BotonAccion(
+                        icono = Icons.Filled.Check,
+                        descripcion = "Aprobar",
+                        color = VerdeAceptar,
+                        onClick = {
+                            haptico.performHapticFeedback(HapticFeedbackType.Confirm)
+                            onAprobarCancelacion(item)
+                        },
+                    )
                 }
             } else {
                 Text("Estado: ${solicitud.estado.etiqueta}", style = MaterialTheme.typography.labelLarge)
