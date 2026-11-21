@@ -4,3 +4,6 @@ out/
 
 # Compilación de Maven (en cualquier service)
 **/target/
+
+# Secretos locales (JWT_SECRET, ruta de la clave de Firebase)
+.env

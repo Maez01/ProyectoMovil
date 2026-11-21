@@ -16,9 +16,11 @@ import java.util.List;
 public class SolicitudService {
 
     private final SolicitudRepository repo;
+    private final Notificador notificador;
 
-    public SolicitudService(SolicitudRepository repo) {
+    public SolicitudService(SolicitudRepository repo, Notificador notificador) {
         this.repo = repo;
+        this.notificador = notificador;
     }
 
     @Transactional(readOnly = true)
@@ -49,6 +51,8 @@ public class SolicitudService {
         solicitud.setEstado(EstadoSolicitud.CONFIRMADA);
         solicitud.setGestionadaPorId(gestorId);
         repo.save(solicitud);
+        avisar(solicitud, "Reserva confirmada",
+                "Tu reserva de " + Notificador.describir(solicitud) + " fue confirmada");
         return new ResultadoConfirmacion(solicitud, DetectorConflictos.pendientesEnConflicto(solicitud, delDia));
     }
 
@@ -68,7 +72,17 @@ public class SolicitudService {
                 s.setEstado(EstadoSolicitud.EN_CONFLICTO);
             }
         }
-        return repo.saveAll(enConflicto);
+        List<Solicitud> guardadas = repo.saveAll(enConflicto);
+        for (Solicitud s : enConflicto) {
+            if (rechazar) {
+                avisar(s, "Solicitud rechazada",
+                        Notificador.describir(s) + ": el espacio fue asignado a otra solicitud");
+            } else {
+                avisar(s, "Solicitud en espera",
+                        Notificador.describir(s) + ": el espacio fue asignado a otra solicitud");
+            }
+        }
+        return guardadas;
     }
 
     // ---------- Coordinador: rechazar ----------
@@ -85,7 +99,10 @@ public class SolicitudService {
         solicitud.setEstado(EstadoSolicitud.RECHAZADA);
         solicitud.setMotivo(motivo.trim());
         solicitud.setGestionadaPorId(gestorId);
-        return repo.save(solicitud);
+        Solicitud guardada = repo.save(solicitud);
+        avisar(solicitud, "Solicitud rechazada",
+                Notificador.describir(solicitud) + ". Motivo: " + motivo.trim());
+        return guardada;
     }
 
     // ---------- Coordinador: cancelaciones pedidas por el relator ----------
@@ -94,14 +111,20 @@ public class SolicitudService {
         Solicitud solicitud = conCancelacionPendiente(id);
         solicitud.setEstado(EstadoSolicitud.CANCELADA);
         solicitud.setGestionadaPorId(gestorId);
-        return repo.save(solicitud);
+        Solicitud guardada = repo.save(solicitud);
+        avisar(solicitud, "Cancelación aprobada",
+                "Tu reserva de " + Notificador.describir(solicitud) + " fue cancelada");
+        return guardada;
     }
 
     public Solicitud rechazarCancelacion(Long id, Long gestorId) {
         Solicitud solicitud = conCancelacionPendiente(id);
         solicitud.setEstado(EstadoSolicitud.CONFIRMADA);
         solicitud.setGestionadaPorId(gestorId);
-        return repo.save(solicitud);
+        Solicitud guardada = repo.save(solicitud);
+        avisar(solicitud, "Cancelación rechazada",
+                "Tu reserva de " + Notificador.describir(solicitud) + " sigue confirmada");
+        return guardada;
     }
 
     // ---------- Coordinador: cancelar por su cuenta (licencia, urgencia, sala con problemas) ----------
@@ -118,10 +141,18 @@ public class SolicitudService {
         solicitud.setEstado(EstadoSolicitud.CANCELADA);
         solicitud.setMotivo(motivo.trim());
         solicitud.setGestionadaPorId(gestorId);
-        return repo.save(solicitud);
+        Solicitud guardada = repo.save(solicitud);
+        avisar(solicitud, "Reserva cancelada",
+                "Tu reserva de " + Notificador.describir(solicitud)
+                        + " fue cancelada por el coordinador. Motivo: " + motivo.trim());
+        return guardada;
     }
 
     // ---------- Apoyo ----------
+
+    private void avisar(Solicitud solicitud, String titulo, String cuerpo) {
+        notificador.enviar(Notificador.temaDe(solicitud), titulo, cuerpo);
+    }
 
     private List<Solicitud> delMismoDia(Solicitud solicitud) {
         return repo.findByEspacioIdAndFecha(solicitud.getEspacio().getId(), solicitud.getFecha());

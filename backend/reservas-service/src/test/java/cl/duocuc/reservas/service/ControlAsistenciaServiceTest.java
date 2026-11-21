@@ -30,12 +30,15 @@ class ControlAsistenciaServiceTest {
     @Mock
     private SolicitudRepository repo;
 
+    @Mock
+    private Notificador notificador;
+
     // ---------- Apoyo ----------
 
     // El service con un reloj detenido a la hora que queramos (así la prueba no depende de cuándo se corre)
     private ControlAsistenciaService servicioALas(LocalTime hora) {
         Clock reloj = Clock.fixed(LocalDateTime.of(HOY, hora).atZone(CHILE).toInstant(), CHILE);
-        return new ControlAsistenciaService(repo, reloj, TOLERANCIA);
+        return new ControlAsistenciaService(repo, reloj, TOLERANCIA, notificador);
     }
 
     private Solicitud confirmada(long id, LocalDate fecha, int modulo) {
@@ -48,6 +51,8 @@ class ControlAsistenciaServiceTest {
         s.setModuloInicio(modulo);
         s.setModuloFin(modulo);
         s.setEstado(EstadoSolicitud.CONFIRMADA);
+        s.setRelatorId(3L);
+        s.setActividad("Taller " + id);
         return s;
     }
 
@@ -69,6 +74,7 @@ class ControlAsistenciaServiceTest {
         assertEquals(ControlAsistenciaService.MOTIVO, modulo3.getMotivo());
         assertEquals(EstadoSolicitud.CONFIRMADA, modulo4.getEstado());
         verify(repo).saveAll(List.of(ayer, modulo3));
+        verify(notificador, times(2)).enviar(eq("relator-3"), eq("Reserva no utilizada"), anyString());
     }
 
     @Test

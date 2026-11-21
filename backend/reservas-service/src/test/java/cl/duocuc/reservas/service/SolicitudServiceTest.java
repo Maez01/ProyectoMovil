@@ -31,6 +31,9 @@ class SolicitudServiceTest {
     @Mock
     private SolicitudRepository repo;
 
+    @Mock
+    private Notificador notificador;
+
     @InjectMocks
     private SolicitudService service;
 
@@ -284,5 +287,50 @@ class SolicitudServiceTest {
 
         assertThrows(ReglaNegocioException.class, () -> service.cancelarPorGestor(1L, GESTOR, "Motivo"));
         verify(repo, never()).save(any());
+    }
+
+    // ---------- Notificaciones al relator ----------
+
+    @Test
+    void confirmar_avisaAlRelator() {
+        Solicitud s = solicitud(1L, 1, 3, 4, EstadoSolicitud.PENDIENTE);
+        prepararDia(s, s);
+        guardarDevuelveLoMismo();
+
+        service.confirmar(1L, GESTOR);
+
+        verify(notificador).enviar(eq("relator-3"), eq("Reserva confirmada"), contains("SALA-1"));
+    }
+
+    @Test
+    void confirmar_conTope_noAvisa() {
+        Solicitud s = solicitud(1L, 1, 3, 4, EstadoSolicitud.PENDIENTE);
+        prepararDia(s, s, solicitud(2L, 1, 4, 5, EstadoSolicitud.CONFIRMADA));
+
+        assertThrows(ReglaNegocioException.class, () -> service.confirmar(1L, GESTOR));
+        verify(notificador, never()).enviar(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void rechazar_avisaConElMotivo() {
+        when(repo.findById(1L)).thenReturn(Optional.of(solicitud(1L, 1, 3, 4, EstadoSolicitud.PENDIENTE)));
+        guardarDevuelveLoMismo();
+
+        service.rechazar(1L, GESTOR, "Sala en mantención");
+
+        verify(notificador).enviar(eq("relator-3"), eq("Solicitud rechazada"), contains("Sala en mantención"));
+    }
+
+    @Test
+    void resolverConflictos_avisaAlRelatorDeCadaSolicitudAfectada() {
+        Solicitud confirmada = solicitud(1L, 1, 3, 5, EstadoSolicitud.CONFIRMADA);
+        Solicitud choca = solicitud(2L, 1, 4, 4, EstadoSolicitud.PENDIENTE);
+        choca.setRelatorId(4L);
+        prepararDia(confirmada, confirmada, choca);
+        when(repo.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
+
+        service.resolverConflictos(1L, false, GESTOR);
+
+        verify(notificador).enviar(eq("relator-4"), eq("Solicitud en espera"), anyString());
     }
 }
