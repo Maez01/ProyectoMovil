@@ -20,6 +20,7 @@ import cl.therionlabs.espacios.ui.coordinador.SolicitudesCoordinador
 import cl.therionlabs.espacios.ui.login.LoginScreen
 import cl.therionlabs.espacios.ui.login.LoginViewModel
 import cl.therionlabs.espacios.ui.relator.RelatorHome
+import cl.therionlabs.espacios.notificaciones.Notificaciones
 
 object Rutas {
     const val LOGIN = "login"
@@ -40,6 +41,7 @@ fun AppNavigation(container: AppContainer) {
     val usuario by container.usuarioRepository.usuarioActual.collectAsStateWithLifecycle()
 
     val cerrarSesion: () -> Unit = {
+        usuario?.let { Notificaciones.desuscribir(it.id) }
         container.usuarioRepository.cerrarSesion()
         navController.navigate(Rutas.LOGIN) {
             popUpTo(navController.graph.id) { inclusive = true }
@@ -61,6 +63,7 @@ fun AppNavigation(container: AppContainer) {
 
             LaunchedEffect(estado.usuario) {
                 estado.usuario?.let { usuarioLogeado ->
+                    Notificaciones.suscribir(usuarioLogeado.id, usuarioLogeado.rol)
                     navController.navigate(rutaPorRol(usuarioLogeado.rol)) {
                         popUpTo(Rutas.LOGIN) { inclusive = true }
                     }
