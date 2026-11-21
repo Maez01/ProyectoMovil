@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "904127733243",
+    "project_id": "reservas-duocuc",
+    "storage_bucket": "reservas-duocuc.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:904127733243:android:2d33291ca9cf2548e1ff5e",
+        "android_client_info": {
+          "package_name": "cl.therionlabs.espacios"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCaGbFuvU1mwAXhEVxjN4V1EzRx-9KLO1c"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
