@@ -26,7 +26,7 @@ public class FirebaseConfig {
     // el service funciona igual y los avisos solo se escriben en el log.
     @Bean
     public Notificador notificador(@Value("${app.firebase.credenciales:}") String rutaClave) throws IOException {
-        if (rutaClave.isBlank() || !Files.exists(Path.of(rutaClave))) {
+        if (rutaClave.isBlank() || !Files.isRegularFile(Path.of(rutaClave))) {
             log.warn("Notificaciones desactivadas: falta la clave de Firebase (variable FIREBASE_CREDENCIALES)");
             return (tema, titulo, cuerpo) -> log.info("[sin Firebase] {} -> {}: {}", tema, titulo, cuerpo);
         }

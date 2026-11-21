@@ -7,7 +7,7 @@ services:
       MYSQL_ROOT_PASSWORD: root
       TZ: America/Santiago
     ports:
-      - "3307:3306"
+      - "3307:3306"   # solo para revisar la BD desde el PC; en EC2 no se abre en el firewall
     volumes:
       - mysql_data:/var/lib/mysql
       - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql
@@ -16,6 +16,51 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  usuarios-service:
+    build: ./usuarios-service
+    container_name: usuarios-service
+    restart: unless-stopped
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET en el archivo .env}
+      TZ: America/Santiago
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  reservas-service:
+    build: ./reservas-service
+    container_name: reservas-service
+    restart: unless-stopped
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET en el archivo .env}
+      DATOS_PRUEBA: ${DATOS_PRUEBA:-true}
+      FIREBASE_CREDENCIALES: /run/secrets/firebase.json
+      TZ: America/Santiago
+    volumes:
+      # La clave de Firebase se monta desde fuera del repo (ruta en el archivo .env)
+      - ${FIREBASE_CLAVE:-./sin-firebase.json}:/run/secrets/firebase.json:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  gateway-service:
+    build: ./gateway-service
+    container_name: gateway-service
+    restart: unless-stopped
+    environment:
+      USUARIOS_URL: http://usuarios-service:8081
+      RESERVAS_URL: http://reservas-service:8082
+      TZ: America/Santiago
+    ports:
+      - "8080:8080"   # único punto de entrada público
+    depends_on:
+      - usuarios-service
+      - reservas-service
 
 volumes:
   mysql_data:
