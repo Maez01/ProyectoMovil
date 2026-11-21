@@ -17,5 +17,22 @@ services:
       timeout: 5s
       retries: 10
 
+  usuarios-service:
+    build: ./usuarios-service
+    container_name: usuarios-service
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_USER: root
+      DB_PASSWORD: root
+      JWT_SECRET: ${JWT_SECRET:-reservas-duocuc-clave-desarrollo-cambiar-en-ec2}
+      TZ: America/Santiago
+    ports:
+      - "8081:8081"
+
 volumes:
   mysql_data:
