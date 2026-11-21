@@ -157,6 +157,38 @@ class SolicitudesViewModel(
         }
     }
 
+    // ---------- Cancelar una reserva confirmada (emergencia) ----------
+
+    // Diálogo de cancelación (null = cerrado). Mismo formato que el rechazo: solicitud + motivo
+    private val _cancelacion = MutableStateFlow<RechazoUiState?>(null)
+    val cancelacion: StateFlow<RechazoUiState?> = _cancelacion.asStateFlow()
+
+    fun abrirCancelacion(item: SolicitudItem) {
+        _cancelacion.value = RechazoUiState(item)
+    }
+
+    fun cambiarMotivoCancelacion(texto: String) {
+        _cancelacion.update { it?.copy(motivo = texto, error = null) }
+    }
+
+    fun cerrarCancelacion() {
+        _cancelacion.value = null
+    }
+
+    fun enviarCancelacion() {
+        val actual = _cancelacion.value ?: return
+        viewModelScope.launch {
+            when (val r = repo.cancelarPorGestor(actual.item.detalle.solicitud.id, actual.motivo)) {
+                is Resultado.Exito -> {
+                    _cancelacion.value = null
+                    _mensaje.value = "Reserva cancelada: ${actual.item.detalle.espacio.codigo} quedó libre"
+                }
+                // El error (ej. motivo vacío) se muestra dentro del diálogo
+                is Resultado.Error -> _cancelacion.update { it?.copy(error = r.mensaje) }
+            }
+        }
+    }
+
     fun mensajeMostrado() {
         _mensaje.value = null
     }

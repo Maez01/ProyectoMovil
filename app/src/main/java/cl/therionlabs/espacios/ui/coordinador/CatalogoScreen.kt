@@ -48,6 +48,8 @@ fun CatalogoScreen(
     onEditar: (EspacioEntity) -> Unit,
     onCambiarActivo: (EspacioEntity) -> Unit,
     onCerrarSesion: (() -> Unit)? = null,
+    error: String? = null,
+    onReintentar: () -> Unit = {},
 ) {
     Scaffold(
         topBar = {
@@ -95,7 +97,11 @@ fun CatalogoScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            if (espacios.isEmpty()) {
+            if (error != null) {
+                // No se pudo cargar la lista: se explica el motivo y se ofrece reintentar
+                Text(error, color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = onReintentar) { Text("Reintentar") }
+            } else if (espacios.isEmpty()) {
                 Text(
                     "No hay espacios que coincidan con la búsqueda",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

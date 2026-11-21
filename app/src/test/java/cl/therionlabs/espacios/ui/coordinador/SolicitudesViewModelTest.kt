@@ -255,6 +255,50 @@ class SolicitudesViewModelTest {
         assertEquals("No se pudo conectar con el servidor", vm.mensaje.value)
     }
 
+    // ---------- Cancelar reserva confirmada (emergencia) ----------
+
+    @Test
+    fun dialogoCancelacion_abrirEscribirYCerrar() = runTest {
+        vm.abrirCancelacion(item1)
+        assertNotNull(vm.cancelacion.value)
+
+        vm.cambiarMotivoCancelacion("Relator con licencia")
+        assertEquals("Relator con licencia", vm.cancelacion.value?.motivo)
+
+        vm.cerrarCancelacion()
+        assertNull(vm.cancelacion.value)
+    }
+
+    @Test
+    fun enviarCancelacion_ok_cierraYAvisa() = runTest {
+        coEvery { repo.cancelarPorGestor(1, "Relator con licencia") } returns Resultado.Exito()
+        vm.abrirCancelacion(item1)
+        vm.cambiarMotivoCancelacion("Relator con licencia")
+
+        vm.enviarCancelacion()
+
+        assertNull(vm.cancelacion.value)
+        assertEquals("Reserva cancelada: SALA-1 quedó libre", vm.mensaje.value)
+    }
+
+    @Test
+    fun enviarCancelacion_conError_loMuestraEnElDialogo() = runTest {
+        coEvery { repo.cancelarPorGestor(1, "") } returns
+                Resultado.Error("Debes ingresar el motivo de la cancelación")
+        vm.abrirCancelacion(item1)
+
+        vm.enviarCancelacion()
+
+        assertEquals("Debes ingresar el motivo de la cancelación", vm.cancelacion.value?.error)
+    }
+
+    @Test
+    fun enviarCancelacion_sinDialogo_noHaceNada() = runTest {
+        vm.enviarCancelacion()
+
+        coVerify(exactly = 0) { repo.cancelarPorGestor(any(), any()) }
+    }
+
     @Test
     fun mensajeMostrado_loLimpia() = runTest {
         coEvery { repo.confirmar(1) } returns Resultado.Exito()

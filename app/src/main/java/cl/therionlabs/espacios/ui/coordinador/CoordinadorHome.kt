@@ -143,6 +143,7 @@ fun CoordinadorHome(
                 val espacios by vm.espacios.collectAsState()
                 val busqueda by vm.busqueda.collectAsState()
                 val mensaje by vm.mensaje.collectAsState()
+                val error by vm.error.collectAsState()
                 MostrarToast(mensaje, vm::mensajeMostrado)
                 CatalogoScreen(
                     espacios = espacios,
@@ -152,6 +153,8 @@ fun CoordinadorHome(
                     onEditar = { espacio -> nav.navigate(RutasCoordinador.editarEspacio(espacio.id)) },
                     onCambiarActivo = vm::cambiarActivo,
                     onCerrarSesion = onCerrarSesion,
+                    error = error,
+                    onReintentar = vm::reintentar,
                 )
             }
 
@@ -217,6 +220,7 @@ fun SolicitudesCoordinador(
     val filtro by vm.filtro.collectAsState()
     val rechazo by vm.rechazo.collectAsState()
     val conflicto by vm.conflicto.collectAsState()
+    val cancelacion by vm.cancelacion.collectAsState()
     val mensaje by vm.mensaje.collectAsState()
 
     MostrarToast(mensaje, vm::mensajeMostrado)
@@ -236,6 +240,11 @@ fun SolicitudesCoordinador(
         onMarcarConflictos = { vm.resolverConflicto(rechazar = false) },
         onAprobarCancelacion = vm::aprobarCancelacion,
         onRechazarCancelacion = vm::rechazarCancelacion,
+        onCancelarReserva = vm::abrirCancelacion,
+        dialogoCancelacion = cancelacion,
+        onMotivoCancelacionChange = vm::cambiarMotivoCancelacion,
+        onEnviarCancelacion = vm::enviarCancelacion,
+        onCerrarCancelacion = vm::cerrarCancelacion,
         onCerrarSesion = onCerrarSesion,
     )
 }
