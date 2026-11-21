@@ -28,4 +28,11 @@ object RetrofitCliente {
         .addConverterFactory(GsonConverterFactory.create())
         .build()
         .create(ReservasApi::class.java)
+
+    val usuariosApi: UsuariosApi = Retrofit.Builder()
+        .baseUrl(ApiConfig.URL_USUARIOS)
+        .client(http)
+        .addConverterFactory(GsonConverterFactory.create())
+        .build()
+        .create(UsuariosApi::class.java)
 }

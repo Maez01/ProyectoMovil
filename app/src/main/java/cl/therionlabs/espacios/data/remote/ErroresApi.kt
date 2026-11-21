@@ -16,7 +16,7 @@ fun mensajeDeError(e: Throwable): String = when (e) {
 }
 
 // El backend responde los errores como {"mensaje": "..."}
-private fun leerMensaje(e: HttpException): String? {
+fun leerMensaje(e: HttpException): String? {
     return try {
         val cuerpo = e.response()?.errorBody()?.string() ?: return null
         JsonParser.parseString(cuerpo).asJsonObject.get("mensaje")?.asString

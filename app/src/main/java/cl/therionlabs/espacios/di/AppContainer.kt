@@ -13,7 +13,7 @@ class AppContainer(context: Context){
 
     private val db = AppDatabase.obtener(context)
 
-    val usuarioRepository = UsuarioRepository(db.usuarioDao())
+    val usuarioRepository = UsuarioRepository(RetrofitCliente.usuariosApi)
     val solicitudRepository = SolicitudRepository(db)
     val relatorRepository = RelatorRepository(db)
     val espacioRepository = EspacioRepository(RetrofitCliente.reservasApi)
