@@ -42,6 +42,7 @@ import androidx.navigation.navArgument
 import cl.therionlabs.espacios.data.local.entity.UsuarioEntity
 import cl.therionlabs.espacios.data.repository.EspacioRepository
 import cl.therionlabs.espacios.data.repository.SolicitudRepository
+import cl.therionlabs.espacios.data.repository.GestionSolicitudesRepository
 import cl.therionlabs.espacios.ui.calendario.CalendarioSemanalScreen
 import cl.therionlabs.espacios.ui.calendario.CalendarioViewModel
 
@@ -73,6 +74,7 @@ fun CoordinadorHome(
     coordinador: UsuarioEntity,
     solicitudRepo: SolicitudRepository,
     espacioRepo: EspacioRepository,
+    gestionRepo: GestionSolicitudesRepository,
     onCerrarSesion: () -> Unit,
 ) {
     val nav = rememberNavController()
@@ -131,8 +133,7 @@ fun CoordinadorHome(
         ) {
             composable(RutasCoordinador.SOLICITUDES) {
                 SolicitudesCoordinador(
-                    repo = solicitudRepo,
-                    gestorId = coordinador.id,
+                    repo = gestionRepo,
                     onCerrarSesion = onCerrarSesion,
                 )
             }
@@ -208,11 +209,10 @@ fun CoordinadorHome(
 // Es pública porque el Administrador también la usa en su pestaña "Solicitudes".
 @Composable
 fun SolicitudesCoordinador(
-    repo: SolicitudRepository,
-    gestorId: Long,
+    repo: GestionSolicitudesRepository,
     onCerrarSesion: (() -> Unit)? = null,
 ) {
-    val vm: SolicitudesViewModel = viewModel(factory = SolicitudesViewModel.factory(repo, gestorId))
+    val vm: SolicitudesViewModel = viewModel(factory = SolicitudesViewModel.factory(repo))
     val items by vm.items.collectAsState()
     val filtro by vm.filtro.collectAsState()
     val rechazo by vm.rechazo.collectAsState()
@@ -234,6 +234,8 @@ fun SolicitudesCoordinador(
         avisoConflicto = conflicto,
         onRechazarConflictos = { vm.resolverConflicto(rechazar = true) },
         onMarcarConflictos = { vm.resolverConflicto(rechazar = false) },
+        onAprobarCancelacion = vm::aprobarCancelacion,
+        onRechazarCancelacion = vm::rechazarCancelacion,
         onCerrarSesion = onCerrarSesion,
     )
 }

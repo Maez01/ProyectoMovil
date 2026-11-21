@@ -1,30 +1,28 @@
 package cl.therionlabs.espacios.ui.coordinador
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import cl.therionlabs.espacios.data.repository.GestionSolicitudesRepository
 import cl.therionlabs.espacios.data.repository.Resultado
-import cl.therionlabs.espacios.data.repository.SolicitudRepository
-import cl.therionlabs.espacios.domain.EstadoSolicitud
 import cl.therionlabs.espacios.domain.DetectorConflictos
+import cl.therionlabs.espacios.domain.EstadoSolicitud
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class SolicitudesViewModel(
-    private val repo: SolicitudRepository,
-    private val gestorId: Long,
+    private val repo: GestionSolicitudesRepository,
 ) : ViewModel() {
 
     // ---------- Estado ----------
@@ -57,7 +55,7 @@ class SolicitudesViewModel(
                 repo.observarPendientesConCoincidencias()
                     .map { lista -> lista.map { (detalle, n) -> SolicitudItem(detalle, n) } }
 
-            // En conflicto: además se revisa si el espacio ya quedó libre (p. ej. el relator canceló)
+            // En espera: además se revisa si el espacio ya quedó libre (p. ej. se canceló la confirmada)
             EstadoSolicitud.EN_CONFLICTO ->
                 combine(repo.observarPorEstado(estado), repo.observarTodas()) { enConflicto, todas ->
                     val reservas = todas.map { it.solicitud }
@@ -75,7 +73,7 @@ class SolicitudesViewModel(
                     .map { lista -> lista.map { SolicitudItem(it, 0) } }
         }
 
-    // ---------- Acciones ----------
+    // ---------- Confirmar y conflictos ----------
 
     fun cambiarFiltro(estado: EstadoSolicitud) {
         _filtro.value = estado
@@ -83,13 +81,7 @@ class SolicitudesViewModel(
 
     fun confirmar(item: SolicitudItem) {
         viewModelScope.launch {
-            val r = try {
-                repo.confirmar(item.detalle.solicitud.id, gestorId)
-            } catch (e: Exception) {
-                Log.e("SolicitudesVM", "Error al confirmar", e)
-                Resultado.Error("Error al confirmar: ${e.message}")
-            }
-            when (r) {
+            when (val r = repo.confirmar(item.detalle.solicitud.id)) {
                 is Resultado.Exito -> {
                     if (r.enConflicto.isEmpty()) {
                         _mensaje.value = "Solicitud confirmada"
@@ -102,20 +94,22 @@ class SolicitudesViewModel(
         }
     }
 
-    // rechazar = true -> se rechazan; false -> quedan marcadas "En conflicto"
+    // rechazar = true -> se rechazan; false -> quedan "En espera"
     fun resolverConflicto(rechazar: Boolean) {
         val actual = _conflicto.value ?: return
         _conflicto.value = null
         viewModelScope.launch {
-            repo.resolverConflictos(actual.enConflicto, gestorId, rechazar)
             val n = actual.enConflicto.size
-            _mensaje.value = if (rechazar) {
-                "Confirmada. $n solicitud(es) rechazadas por tope de horario"
-            } else {
-                "Confirmada. $n solicitud(es) quedaron en espera"
+            _mensaje.value = when (val r = repo.resolverConflictos(actual.confirmada.detalle.solicitud.id, rechazar)) {
+                is Resultado.Exito ->
+                    if (rechazar) "Confirmada. $n solicitud(es) rechazadas por tope de horario"
+                    else "Confirmada. $n solicitud(es) quedaron en espera"
+                is Resultado.Error -> r.mensaje
             }
         }
     }
+
+    // ---------- Rechazo con motivo ----------
 
     fun abrirRechazo(item: SolicitudItem) {
         _rechazo.value = RechazoUiState(item)
@@ -133,7 +127,7 @@ class SolicitudesViewModel(
     fun enviarRechazo() {
         val actual = _rechazo.value ?: return
         viewModelScope.launch {
-            when (val r = repo.rechazar(actual.item.detalle.solicitud.id, gestorId, actual.motivo)) {
+            when (val r = repo.rechazar(actual.item.detalle.solicitud.id, actual.motivo)) {
                 is Resultado.Exito -> {
                     _rechazo.value = null
                     _mensaje.value = "Solicitud rechazada"
@@ -143,13 +137,33 @@ class SolicitudesViewModel(
         }
     }
 
+    // ---------- Cancelaciones pedidas por el relator ----------
+
+    fun aprobarCancelacion(item: SolicitudItem) {
+        viewModelScope.launch {
+            _mensaje.value = when (val r = repo.aprobarCancelacion(item.detalle.solicitud.id)) {
+                is Resultado.Exito -> "Cancelación aprobada: ${item.detalle.espacio.codigo} quedó libre"
+                is Resultado.Error -> r.mensaje
+            }
+        }
+    }
+
+    fun rechazarCancelacion(item: SolicitudItem) {
+        viewModelScope.launch {
+            _mensaje.value = when (val r = repo.rechazarCancelacion(item.detalle.solicitud.id)) {
+                is Resultado.Exito -> "Cancelación rechazada: la reserva sigue confirmada"
+                is Resultado.Error -> r.mensaje
+            }
+        }
+    }
+
     fun mensajeMostrado() {
         _mensaje.value = null
     }
 
     companion object {
-        fun factory(repo: SolicitudRepository, gestorId: Long) = viewModelFactory {
-            initializer { SolicitudesViewModel(repo, gestorId) }
+        fun factory(repo: GestionSolicitudesRepository) = viewModelFactory {
+            initializer { SolicitudesViewModel(repo) }
         }
     }
 }

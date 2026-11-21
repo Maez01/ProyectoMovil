@@ -2,6 +2,7 @@ package cl.therionlabs.espacios.ui.coordinador
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -100,7 +101,11 @@ fun CatalogoScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    // Espacio al final para que el botón "Agregar espacio" no tape la última tarjeta
+                    contentPadding = PaddingValues(bottom = 88.dp),
+                ) {
                     items(espacios, key = { it.id }) { espacio ->
                         TarjetaEspacioCatalogo(
                             espacio = espacio,

@@ -84,6 +84,7 @@ fun colorEstado(estado: EstadoSolicitud): Color = when (estado) {
     EstadoSolicitud.EN_USO -> ColorLibre                                    // verde claro
     EstadoSolicitud.RECHAZADA, EstadoSolicitud.EN_CONFLICTO -> ColorOcupado // rojo claro
     EstadoSolicitud.NO_UTILIZADA, EstadoSolicitud.CANCELADA -> Color(0xFFE6E8EC) // gris
+    EstadoSolicitud.CANCELACION_SOLICITADA -> Color(0xFFFFE0B2)          // naranjo claro
 }
 
 // Etiqueta pequeña con el nombre del estado

@@ -83,7 +83,7 @@ fun AppNavigation(container: AppContainer) {
                 admin = admin,
                 solicitudRepo = container.solicitudRepository,
                 onCerrarSesion = cerrarSesion,
-                contenidoSolicitudes = { SolicitudesCoordinador(repo = container.solicitudRepository, gestorId = admin.id) },
+                contenidoSolicitudes = { SolicitudesCoordinador(repo = container.gestionSolicitudesRepository) },
             )
         }
 
@@ -93,6 +93,7 @@ fun AppNavigation(container: AppContainer) {
                 coordinador = coordinador,
                 solicitudRepo = container.solicitudRepository,
                 espacioRepo = container.espacioRepository,
+                gestionRepo = container.gestionSolicitudesRepository,
                 onCerrarSesion = cerrarSesion,
             )
         }
