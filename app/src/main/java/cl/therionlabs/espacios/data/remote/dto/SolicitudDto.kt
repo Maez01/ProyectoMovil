@@ -32,6 +32,23 @@ data class ResultadoConfirmacionDto(
 // Cuerpo para rechazar o cancelar: {"motivo": "..."}
 data class MotivoRequest(val motivo: String)
 
+// Cuerpo para POST /api/solicitudes (el relator lo saca el backend del token)
+data class NuevaSolicitudRequest(
+    val espacioId: Long,
+    val fecha: String,
+    val moduloInicio: Int,
+    val moduloFin: Int,
+    val actividad: String,
+)
+
+// Respuesta de GET /ocupadas: solo cuándo está ocupada la sala, sin quién ni para qué
+data class BloqueOcupadoDto(
+    val espacioId: Long,
+    val fecha: String,
+    val moduloInicio: Int,
+    val moduloFin: Int,
+)
+
 fun SolicitudDto.aEntidad() = SolicitudEntity(
     id = id,
     espacioId = espacio.id ?: 0L,

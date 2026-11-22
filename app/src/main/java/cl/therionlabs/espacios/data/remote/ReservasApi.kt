@@ -1,15 +1,21 @@
 package cl.therionlabs.espacios.data.remote
 
+import cl.therionlabs.espacios.data.remote.dto.BloqueOcupadoDto
 import cl.therionlabs.espacios.data.remote.dto.EspacioDto
 import cl.therionlabs.espacios.data.remote.dto.MotivoRequest
+import cl.therionlabs.espacios.data.remote.dto.NuevaSolicitudRequest
 import cl.therionlabs.espacios.data.remote.dto.ResultadoConfirmacionDto
 import cl.therionlabs.espacios.data.remote.dto.SolicitudDto
 import cl.therionlabs.espacios.domain.EstadoSolicitud
+import okhttp3.MultipartBody
+import okhttp3.ResponseBody
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.Multipart
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
+import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -55,4 +61,34 @@ interface ReservasApi {
 
     @PUT("api/solicitudes/{id}/cancelar-por-gestor")
     suspend fun cancelarPorGestor(@Path("id") id: Long, @Body cuerpo: MotivoRequest): SolicitudDto
+
+    // ---------- Relator ----------
+
+    @POST("api/solicitudes")
+    suspend fun crearSolicitud(@Body cuerpo: NuevaSolicitudRequest): SolicitudDto
+
+    @GET("api/solicitudes/mias")
+    suspend fun misSolicitudes(): List<SolicitudDto>
+
+    // Sin espacioId: todas las salas del día. Con espacioId: solo esa sala
+    @GET("api/solicitudes/ocupadas")
+    suspend fun ocupadas(
+        @Query("fecha") fecha: String,
+        @Query("espacioId") espacioId: Long? = null,
+    ): List<BloqueOcupadoDto>
+
+    @PUT("api/solicitudes/{id}/cancelar")
+    suspend fun cancelarSolicitud(@Path("id") id: Long): SolicitudDto
+
+    @Multipart
+    @POST("api/solicitudes/{id}/confirmar-uso")
+    suspend fun confirmarUso(@Path("id") id: Long, @Part foto: MultipartBody.Part): SolicitudDto
+
+    @Multipart
+    @POST("api/solicitudes/{id}/foto-despues")
+    suspend fun subirFotoDespues(@Path("id") id: Long, @Part foto: MultipartBody.Part): SolicitudDto
+
+    // Devuelve los bytes de la imagen ("antes" o "despues")
+    @GET("api/solicitudes/{id}/foto/{momento}")
+    suspend fun descargarFoto(@Path("id") id: Long, @Path("momento") momento: String): ResponseBody
 }

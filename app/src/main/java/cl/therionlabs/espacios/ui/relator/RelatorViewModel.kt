@@ -11,6 +11,7 @@ import cl.therionlabs.espacios.data.repository.RelatorRepository
 import cl.therionlabs.espacios.data.repository.SolicitudRepository
 import cl.therionlabs.espacios.domain.ModulosHorarios
 import cl.therionlabs.espacios.domain.ValidadorReserva
+import cl.therionlabs.espacios.domain.EstadoSolicitud
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -83,7 +84,7 @@ class RelatorViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     //solicitudes del relator
-    val misSolicitudes: StateFlow<List<SolicitudDetalle>?> = solicitudRepo.observarPorRelator(relatorId)
+    val misSolicitudes: StateFlow<List<SolicitudDetalle>?> = relatorRepo.observarMias()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun mensajeMostrado() {
@@ -204,15 +205,12 @@ class RelatorViewModel(
 
         viewModelScope.launch {
             _formulario.update { it.copy(enviando = true) }
-            val resultado = solicitudRepo.crear(
-                SolicitudEntity(
-                    espacioId = espacio.id,
-                    relatorId = relatorId,
-                    fecha = fecha.toString(),
-                    moduloInicio = inicio,
-                    moduloFin = ModulosHorarios.moduloFin(inicio, busqueda.horas),
-                    actividad = form.actividad.trim(),
-                )
+            val resultado = relatorRepo.crear(
+                espacioId = espacio.id,
+                fecha = fecha,
+                moduloInicio = inicio,
+                moduloFin = ModulosHorarios.moduloFin(inicio, busqueda.horas),
+                actividad = form.actividad,
             )
             when (resultado) {
                 is Resultado.Exito -> _formulario.update { it.copy(enviando = false, enviada = true) }
@@ -228,13 +226,19 @@ class RelatorViewModel(
 
     fun cancelar(solicitud: SolicitudEntity) {
         val fecha = LocalDate.parse(solicitud.fecha)
+        val esConfirmada = solicitud.estado == EstadoSolicitud.CONFIRMADA
         if (!ValidadorReserva.puedeCancelar(solicitud.estado, fecha, solicitud.moduloInicio)) {
-            _mensaje.value = "Esta solicitud ya no se puede cancelar"
+            _mensaje.value = if (esConfirmada) {
+                "Faltan menos de 24 horas: escribe al coordinador de tu área para cancelar"
+            } else {
+                "Esta solicitud ya no se puede cancelar"
+            }
             return
         }
         viewModelScope.launch {
-            _mensaje.value = when (val resultado = solicitudRepo.cancelar(solicitud.id, relatorId)) {
-                is Resultado.Exito -> "Solicitud cancelada"
+            _mensaje.value = when (val resultado = relatorRepo.cancelar(solicitud.id)) {
+                is Resultado.Exito ->
+                    if (esConfirmada) "Solicitud de cancelación enviada al coordinador" else "Solicitud cancelada"
                 is Resultado.Error -> resultado.mensaje
             }
         }

@@ -126,7 +126,15 @@ fun MisSolicitudesScreen(
         AlertDialog(
             onDismissRequest = { porCancelar = null },
             title = { Text("Cancelar solicitud") },
-            text = { Text("¿Seguro que quieres cancelar \"${solicitud.actividad}\"? El espacio quedará libre.") },
+            text = {
+                Text(
+                    if (solicitud.estado == EstadoSolicitud.CONFIRMADA) {
+                        "¿Pedir la cancelación de \"${solicitud.actividad}\"? El coordinador debe aprobarla."
+                    } else {
+                        "¿Seguro que quieres cancelar \"${solicitud.actividad}\"? El espacio quedará libre."
+                    }
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     onCancelar(solicitud)
@@ -197,7 +205,10 @@ private fun TarjetaSolicitud(
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 ) {
-                    if (s.estado == EstadoSolicitud.PENDIENTE || s.estado == EstadoSolicitud.CONFIRMADA) {
+                    if (s.estado == EstadoSolicitud.PENDIENTE ||
+                        s.estado == EstadoSolicitud.EN_CONFLICTO ||
+                        s.estado == EstadoSolicitud.CONFIRMADA
+                    ) {
                         OutlinedButton(onClick = onCancelar) {
                             Icon(Icons.Filled.Close, contentDescription = null)
                             Text("Cancelar", modifier = Modifier.padding(start = 4.dp))
