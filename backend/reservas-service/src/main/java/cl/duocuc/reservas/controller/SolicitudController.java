@@ -1,6 +1,7 @@
 package cl.duocuc.reservas.controller;
 
 import cl.duocuc.reservas.dto.CancelacionRequest;
+import cl.duocuc.reservas.dto.BloqueOcupado;
 import cl.duocuc.reservas.dto.NuevaSolicitudRequest;
 import org.springframework.http.HttpStatus;
 import cl.duocuc.reservas.dto.RechazoRequest;
@@ -13,9 +14,11 @@ import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.time.LocalDate;
 import java.util.Map;
 
 
@@ -108,6 +111,15 @@ public class SolicitudController {
     @PreAuthorize(RELATOR)
     public List<Solicitud> misSolicitudes(@AuthenticationPrincipal Jwt jwt) {
         return service.misSolicitudes(idUsuario(jwt));
+    }
+
+    // Horarios ocupados de un día (y opcionalmente de una sala): "Buscar espacios" y "Disponibilidad"
+    @GetMapping("/ocupadas")
+    @PreAuthorize("isAuthenticated()")
+    public List<BloqueOcupado> ocupadas(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha,
+            @RequestParam(required = false) Long espacioId) {
+        return service.ocupadas(fecha, espacioId);
     }
 
     // El "sub" del token es el id del usuario que hace la petición
