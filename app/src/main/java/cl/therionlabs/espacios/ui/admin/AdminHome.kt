@@ -33,7 +33,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import cl.therionlabs.espacios.data.local.entity.UsuarioEntity
-import cl.therionlabs.espacios.data.repository.SolicitudRepository
+import cl.therionlabs.espacios.data.repository.GestionSolicitudesRepository
 import cl.therionlabs.espacios.ui.calendario.CalendarioSemanalScreen
 import cl.therionlabs.espacios.ui.calendario.CalendarioViewModel
 
@@ -55,7 +55,7 @@ private val pestanasAdmin = listOf(
 @Composable
 fun AdminHome(
     admin: UsuarioEntity,
-    solicitudRepo: SolicitudRepository,
+    gestionRepo: GestionSolicitudesRepository,
     onCerrarSesion: () -> Unit,
     contenidoSolicitudes: @Composable () -> Unit,
 ) {
@@ -114,7 +114,7 @@ fun AdminHome(
             exitTransition = { fadeOut(tween(200)) },
         ) {
             composable(RutasAdmin.PANEL) {
-                val vm: AdminViewModel = viewModel(factory = AdminViewModel.factory(solicitudRepo))
+                val vm: AdminViewModel = viewModel(factory = AdminViewModel.factory(gestionRepo))
                 val resumen by vm.resumen.collectAsStateWithLifecycle()
                 PanelAdminScreen(
                     nombre = admin.nombre,
@@ -129,7 +129,7 @@ fun AdminHome(
             }
 
             composable(RutasAdmin.CALENDARIO) {
-                val vm: CalendarioViewModel = viewModel(factory = CalendarioViewModel.factory(solicitudRepo))
+                val vm: CalendarioViewModel = viewModel(factory = CalendarioViewModel.factory(gestionRepo))
                 val estado by vm.estado.collectAsStateWithLifecycle()
                 CalendarioSemanalScreen(
                     estado = estado,

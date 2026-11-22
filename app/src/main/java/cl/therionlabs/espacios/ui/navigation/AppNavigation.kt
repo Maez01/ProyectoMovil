@@ -84,7 +84,7 @@ fun AppNavigation(container: AppContainer) {
             val admin = usuario ?: return@composable
             AdminHome(
                 admin = admin,
-                solicitudRepo = container.solicitudRepository,
+                gestionRepo = container.gestionSolicitudesRepository,
                 onCerrarSesion = cerrarSesion,
                 contenidoSolicitudes = { SolicitudesCoordinador(repo = container.gestionSolicitudesRepository) },
             )
@@ -94,7 +94,6 @@ fun AppNavigation(container: AppContainer) {
             val coordinador = usuario ?: return@composable
             CoordinadorHome(
                 coordinador = coordinador,
-                solicitudRepo = container.solicitudRepository,
                 espacioRepo = container.espacioRepository,
                 gestionRepo = container.gestionSolicitudesRepository,
                 onCerrarSesion = cerrarSesion,
@@ -105,7 +104,6 @@ fun AppNavigation(container: AppContainer) {
             val relator = usuario ?: return@composable
             RelatorHome(
                 relator = relator,
-                solicitudRepo = container.solicitudRepository,
                 relatorRepo = container.relatorRepository,
                 onCerrarSesion = cerrarSesion,
             )

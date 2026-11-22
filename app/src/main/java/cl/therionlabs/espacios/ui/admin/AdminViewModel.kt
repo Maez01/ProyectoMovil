@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import cl.therionlabs.espacios.data.local.entity.SolicitudDetalle
-import cl.therionlabs.espacios.data.repository.SolicitudRepository
+import cl.therionlabs.espacios.data.repository.GestionSolicitudesRepository
 import cl.therionlabs.espacios.domain.DetectorConflictos
 import cl.therionlabs.espacios.domain.EstadoSolicitud
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,7 +22,7 @@ data class ResumenAdmin(
     val porRevisar: List<SolicitudDetalle> = emptyList(),
 )
 
-class AdminViewModel(repo: SolicitudRepository) : ViewModel() {
+class AdminViewModel(repo: GestionSolicitudesRepository) : ViewModel() {
 
     val resumen: StateFlow<ResumenAdmin> = repo.observarTodas()
         .map { lista -> calcularResumen(lista, LocalDate.now()) }
@@ -44,7 +44,7 @@ class AdminViewModel(repo: SolicitudRepository) : ViewModel() {
     }
 
     companion object {
-        fun factory(repo: SolicitudRepository) = viewModelFactory {
+        fun factory(repo: GestionSolicitudesRepository) = viewModelFactory {
             initializer { AdminViewModel(repo) }
         }
     }
