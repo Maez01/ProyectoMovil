@@ -140,6 +140,15 @@ public class SolicitudController {
         return service.confirmarUso(id, idUsuario(jwt), foto);
     }
 
+    // Foto de término: cómo quedó la sala al terminar (multipart/form-data, campo "foto")
+    @PostMapping(value = "/{id}/foto-despues", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize(RELATOR)
+    public Solicitud fotoDespues(@PathVariable Long id,
+                                 @RequestParam("foto") MultipartFile foto,
+                                 @AuthenticationPrincipal Jwt jwt) {
+        return service.registrarFotoDespues(id, idUsuario(jwt), foto);
+    }
+
     // El "sub" del token es el id del usuario que hace la petición
     private Long idUsuario(Jwt jwt) {
         return Long.valueOf(jwt.getSubject());

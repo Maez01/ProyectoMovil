@@ -528,4 +528,46 @@ class SolicitudServiceTest {
         assertTrue(error.getMessage().contains("venció"));
         verify(almacenFotos, never()).guardar(any(), any(), any());
     }
+
+    // ---------- Relator: foto de término ----------
+
+    @Test
+    void fotoDespues_conReservaEnUsoSeGuarda() {
+        Solicitud s = solicitud(1L, 1L, 4, 5, EstadoSolicitud.EN_USO);
+        s.setFotoAntes("solicitud-1-antes.jpg");
+        when(repo.findById(1L)).thenReturn(Optional.of(s));
+        when(almacenFotos.guardar(foto, 1L, "despues")).thenReturn("solicitud-1-despues.jpg");
+        guardarDevuelveLoMismo();
+
+        Solicitud guardada = service.registrarFotoDespues(1L, 3L, foto);
+
+        assertEquals("solicitud-1-despues.jpg", guardada.getFotoDespues());
+        assertEquals(EstadoSolicitud.EN_USO, guardada.getEstado());
+    }
+
+    @Test
+    void fotoDespues_sinConfirmarUsoFalla() {
+        Solicitud s = solicitud(1L, 1L, 4, 5, EstadoSolicitud.CONFIRMADA);
+        when(repo.findById(1L)).thenReturn(Optional.of(s));
+
+        ReglaNegocioException error = assertThrows(ReglaNegocioException.class,
+                () -> service.registrarFotoDespues(1L, 3L, foto));
+
+        assertTrue(error.getMessage().contains("foto de inicio"));
+        verify(almacenFotos, never()).guardar(any(), any(), any());
+    }
+
+    @Test
+    void fotoDespues_noSePuedeSubirDosVeces() {
+        Solicitud s = solicitud(1L, 1L, 4, 5, EstadoSolicitud.EN_USO);
+        s.setFotoAntes("solicitud-1-antes.jpg");
+        s.setFotoDespues("solicitud-1-despues.jpg");
+        when(repo.findById(1L)).thenReturn(Optional.of(s));
+
+        ReglaNegocioException error = assertThrows(ReglaNegocioException.class,
+                () -> service.registrarFotoDespues(1L, 3L, foto));
+
+        assertTrue(error.getMessage().contains("Ya subiste"));
+        verify(almacenFotos, never()).guardar(any(), any(), any());
+    }
 }
