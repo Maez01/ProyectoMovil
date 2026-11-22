@@ -122,6 +122,13 @@ public class SolicitudController {
         return service.ocupadas(fecha, espacioId);
     }
 
+    // Pendiente: se cancela al tiro. Confirmada: queda esperando al coordinador (regla de 24 horas)
+    @PutMapping("/{id}/cancelar")
+    @PreAuthorize(RELATOR)
+    public Solicitud cancelar(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        return service.cancelarPorRelator(id, idUsuario(jwt));
+    }
+
     // El "sub" del token es el id del usuario que hace la petición
     private Long idUsuario(Jwt jwt) {
         return Long.valueOf(jwt.getSubject());

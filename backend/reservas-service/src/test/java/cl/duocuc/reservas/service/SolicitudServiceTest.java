@@ -17,6 +17,7 @@ import java.time.ZoneId;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import cl.duocuc.reservas.dto.BloqueOcupado;
+import cl.duocuc.reservas.exception.AccesoDenegadoException;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -429,5 +430,48 @@ class SolicitudServiceTest {
 
         assertTrue(service.ocupadas(FECHA, 1L).isEmpty());
         verify(repo, never()).findByFecha(any());
+    }
+
+    // ---------- Relator: cancelar ----------
+
+    @Test
+    void cancelar_pendienteQuedaCanceladaAlTiro() {
+        Solicitud s = solicitud(1L, 1L, 3, 4, EstadoSolicitud.PENDIENTE);
+        when(repo.findById(1L)).thenReturn(Optional.of(s));
+        guardarDevuelveLoMismo();
+
+        assertEquals(EstadoSolicitud.CANCELADA, service.cancelarPorRelator(1L, 3L).getEstado());
+    }
+
+    @Test
+    void cancelar_confirmadaQuedaEsperandoAlCoordinador() {
+        Solicitud s = solicitud(1L, 1L, 3, 4, EstadoSolicitud.CONFIRMADA);
+        when(repo.findById(1L)).thenReturn(Optional.of(s));
+        guardarDevuelveLoMismo();
+
+        assertEquals(EstadoSolicitud.CANCELACION_SOLICITADA, service.cancelarPorRelator(1L, 3L).getEstado());
+    }
+
+    @Test
+    void cancelar_confirmadaConMenosDe24HorasFalla() {
+        // "Hoy" es 20-11 a las 10:00: el 21-11 a las 08:01 faltan solo 22 horas
+        Solicitud s = solicitud(1L, 1L, 1, 2, EstadoSolicitud.CONFIRMADA);
+        s.setFecha(LocalDate.of(2026, 11, 21));
+        when(repo.findById(1L)).thenReturn(Optional.of(s));
+
+        ReglaNegocioException error = assertThrows(ReglaNegocioException.class,
+                () -> service.cancelarPorRelator(1L, 3L));
+
+        assertTrue(error.getMessage().contains("24 horas"));
+        verify(repo, never()).save(any());
+    }
+
+    @Test
+    void cancelar_solicitudAjenaDa403() {
+        Solicitud s = solicitud(1L, 1L, 3, 4, EstadoSolicitud.PENDIENTE); // es del relator 3
+        when(repo.findById(1L)).thenReturn(Optional.of(s));
+
+        assertThrows(AccesoDenegadoException.class, () -> service.cancelarPorRelator(1L, 4L));
+        verify(repo, never()).save(any());
     }
 }

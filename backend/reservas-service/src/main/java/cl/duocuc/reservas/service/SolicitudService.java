@@ -17,12 +17,15 @@ import java.time.LocalDate;
 import java.util.List;
 import cl.duocuc.reservas.exception.AccesoDenegadoException;
 import cl.duocuc.reservas.dto.BloqueOcupado;
+import java.time.LocalDateTime;
+import cl.duocuc.reservas.model.ModulosHorarios;
 
 @Service
 @Transactional
 public class SolicitudService {
 
     static final long DIAS_ANTICIPACION = 14;
+    static final long HORAS_LIMITE_CANCELACION = 24;
 
     private final SolicitudRepository repo;
     private final Notificador notificador;
@@ -104,6 +107,31 @@ public class SolicitudService {
                 .filter(s -> s.getEstado().ocupaEspacio())
                 .map(BloqueOcupado::de)
                 .toList();
+    }
+
+    // ---------- Relator: cancelar ----------
+
+    // Pendiente o en espera: se cancela de inmediato (aún no ocupa la sala).
+    // Confirmada: queda como "cancelación solicitada" y la aprueba el coordinador,
+    // solo si faltan más de 24 horas para el inicio.
+    public Solicitud cancelarPorRelator(Long id, Long relatorId) {
+        Solicitud solicitud = propia(id, relatorId);
+        switch (solicitud.getEstado()) {
+            case PENDIENTE, EN_CONFLICTO -> solicitud.setEstado(EstadoSolicitud.CANCELADA);
+            case CONFIRMADA -> {
+                LocalDateTime inicio = LocalDateTime.of(solicitud.getFecha(),
+                        ModulosHorarios.inicio(solicitud.getModuloInicio()));
+                if (LocalDateTime.now(reloj).plusHours(HORAS_LIMITE_CANCELACION).isAfter(inicio)) {
+                    throw new ReglaNegocioException(
+                            "Faltan menos de 24 horas: escribe al coordinador de tu área para cancelar");
+                }
+                solicitud.setEstado(EstadoSolicitud.CANCELACION_SOLICITADA);
+            }
+            case CANCELACION_SOLICITADA ->
+                    throw new ReglaNegocioException("Ya pediste la cancelación de esta reserva");
+            default -> throw new ReglaNegocioException("Esta solicitud ya no se puede cancelar");
+        }
+        return repo.save(solicitud);
     }
 
     // ---------- Coordinador: confirmar ----------
