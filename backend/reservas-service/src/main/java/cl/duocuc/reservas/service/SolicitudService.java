@@ -1,26 +1,39 @@
 package cl.duocuc.reservas.service;
 
+import cl.duocuc.reservas.dto.NuevaSolicitudRequest;
 import cl.duocuc.reservas.dto.ResultadoConfirmacion;
 import cl.duocuc.reservas.exception.RecursoNoEncontradoException;
 import cl.duocuc.reservas.exception.ReglaNegocioException;
+import cl.duocuc.reservas.model.Espacio;
 import cl.duocuc.reservas.model.EstadoSolicitud;
 import cl.duocuc.reservas.model.Solicitud;
 import cl.duocuc.reservas.repository.SolicitudRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.util.List;
+import cl.duocuc.reservas.exception.AccesoDenegadoException;
 
 @Service
 @Transactional
 public class SolicitudService {
 
+    static final long DIAS_ANTICIPACION = 14;
+
     private final SolicitudRepository repo;
     private final Notificador notificador;
+    private final EspacioService espacioService;
+    private final Clock reloj;
 
-    public SolicitudService(SolicitudRepository repo, Notificador notificador) {
+    public SolicitudService(SolicitudRepository repo, Notificador notificador,
+                            EspacioService espacioService, Clock reloj) {
         this.repo = repo;
         this.notificador = notificador;
+        this.espacioService = espacioService;
+        this.reloj = reloj;
     }
 
     @Transactional(readOnly = true)
@@ -34,6 +47,48 @@ public class SolicitudService {
     public Solicitud obtener(Long id) {
         return repo.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("La solicitud " + id + " no existe"));
+    }
+
+    // ---------- Relator: crear solicitud ----------
+
+    public Solicitud crear(NuevaSolicitudRequest datos, Long relatorId, String relatorNombre) {
+        Espacio espacio = espacioService.obtener(datos.espacioId());
+        if (!espacio.isActivo()) {
+            throw new ReglaNegocioException("El espacio " + espacio.getCodigo() + " no está disponible");
+        }
+
+        LocalDate hoy = LocalDate.now(reloj);
+        if (datos.fecha().isBefore(hoy.plusDays(DIAS_ANTICIPACION))) {
+            throw new ReglaNegocioException("Las reservas se solicitan con al menos 14 días de anticipación");
+        }
+        if (datos.fecha().getDayOfWeek() == DayOfWeek.SUNDAY) {
+            throw new ReglaNegocioException("Solo se puede reservar de lunes a sábado");
+        }
+        if (datos.moduloInicio() > datos.moduloFin()) {
+            throw new ReglaNegocioException("El módulo de inicio no puede ser posterior al de término");
+        }
+
+        Solicitud solicitud = new Solicitud();
+        solicitud.setEspacio(espacio);
+        solicitud.setRelatorId(relatorId);
+        solicitud.setRelatorNombre(relatorNombre);
+        solicitud.setFecha(datos.fecha());
+        solicitud.setModuloInicio(datos.moduloInicio());
+        solicitud.setModuloFin(datos.moduloFin());
+        solicitud.setActividad(datos.actividad().trim());
+        solicitud.setEstado(EstadoSolicitud.PENDIENTE);
+
+        if (DetectorConflictos.existeTope(solicitud, delMismoDia(solicitud))) {
+            throw new ReglaNegocioException("El espacio ya está ocupado en ese horario");
+        }
+        return repo.save(solicitud);
+    }
+
+    // ---------- Relator: sus solicitudes ----------
+
+    @Transactional(readOnly = true)
+    public List<Solicitud> misSolicitudes(Long relatorId) {
+        return repo.findByRelatorIdOrderByFechaDescModuloInicioAsc(relatorId);
     }
 
     // ---------- Coordinador: confirmar ----------
@@ -162,6 +217,15 @@ public class SolicitudService {
         Solicitud solicitud = obtener(id);
         if (solicitud.getEstado() != EstadoSolicitud.CANCELACION_SOLICITADA) {
             throw new ReglaNegocioException("Esta solicitud no tiene una cancelación pendiente");
+        }
+        return solicitud;
+    }
+
+    // La solicitud debe pertenecer al relator que hace la petición
+    private Solicitud propia(Long id, Long relatorId) {
+        Solicitud solicitud = obtener(id);
+        if (!solicitud.getRelatorId().equals(relatorId)) {
+            throw new AccesoDenegadoException("Solo puedes gestionar tus propias reservas");
         }
         return solicitud;
     }

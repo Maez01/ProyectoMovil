@@ -9,7 +9,11 @@ import cl.duocuc.reservas.model.Solicitud;
 import cl.duocuc.reservas.repository.SolicitudRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
+import cl.duocuc.reservas.dto.NuevaSolicitudRequest;
+import org.junit.jupiter.api.BeforeEach;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -34,8 +38,18 @@ class SolicitudServiceTest {
     @Mock
     private Notificador notificador;
 
-    @InjectMocks
+    @Mock
+    private EspacioService espacioService;
+
+    // "Hoy" fijo: viernes 20-11-2026 a las 10:00 en Chile (FECHA queda justo a 14 días)
+    private final Clock reloj = Clock.fixed(Instant.parse("2026-11-20T13:00:00Z"), ZoneId.of("America/Santiago"));
+
     private SolicitudService service;
+
+    @BeforeEach
+    void preparar() {
+        service = new SolicitudService(repo, notificador, espacioService, reloj);
+    }
 
     // ---------- Apoyo ----------
 
@@ -332,5 +346,62 @@ class SolicitudServiceTest {
         service.resolverConflictos(1L, false, GESTOR);
 
         verify(notificador).enviar(eq("relator-4"), eq("Solicitud en espera"), anyString());
+    }
+
+    // ---------- Relator: crear ----------
+
+    private Espacio espacioActivo() {
+        Espacio e = new Espacio();
+        e.setId(1L);
+        e.setCodigo("SALA-1");
+        return e;
+    }
+
+    @Test
+    void crear_quedaPendienteConElRelatorDelToken() {
+        when(espacioService.obtener(1L)).thenReturn(espacioActivo());
+        when(repo.findByEspacioIdAndFecha(1L, FECHA)).thenReturn(List.of());
+        when(repo.save(any(Solicitud.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Solicitud creada = service.crear(
+                new NuevaSolicitudRequest(1L, FECHA, 3, 4, "  Excel Avanzado "), 3L, "Relator Demo Uno");
+
+        assertEquals(EstadoSolicitud.PENDIENTE, creada.getEstado());
+        assertEquals(3L, creada.getRelatorId());
+        assertEquals("Relator Demo Uno", creada.getRelatorNombre());
+        assertEquals("Excel Avanzado", creada.getActividad());
+    }
+
+    @Test
+    void crear_rechazaSiNoHay14DiasDeAnticipacion() {
+        when(espacioService.obtener(1L)).thenReturn(espacioActivo());
+
+        ReglaNegocioException error = assertThrows(ReglaNegocioException.class, () ->
+                service.crear(new NuevaSolicitudRequest(1L, FECHA.minusDays(1), 3, 4, "Excel"), 3L, "Relator"));
+
+        assertTrue(error.getMessage().contains("14 días"));
+        verify(repo, never()).save(any());
+    }
+
+    @Test
+    void crear_rechazaSiElEspacioEstaOcupado() {
+        when(espacioService.obtener(1L)).thenReturn(espacioActivo());
+        Solicitud confirmada = solicitud(10L, 1L, 4, 5, EstadoSolicitud.CONFIRMADA);
+        when(repo.findByEspacioIdAndFecha(1L, FECHA)).thenReturn(List.of(confirmada));
+
+        assertThrows(ReglaNegocioException.class, () ->
+                service.crear(new NuevaSolicitudRequest(1L, FECHA, 3, 4, "Excel"), 3L, "Relator"));
+        verify(repo, never()).save(any());
+    }
+
+    // ---------- Relator: mis solicitudes ----------
+
+    @Test
+    void misSolicitudes_soloBuscaLasDelRelator() {
+        List<Solicitud> suyas = List.of(solicitud(1L, 1L, 3, 4, EstadoSolicitud.PENDIENTE));
+        when(repo.findByRelatorIdOrderByFechaDescModuloInicioAsc(3L)).thenReturn(suyas);
+
+        assertEquals(suyas, service.misSolicitudes(3L));
+        verify(repo, never()).findAllByOrderByFechaAscModuloInicioAsc();
     }
 }
