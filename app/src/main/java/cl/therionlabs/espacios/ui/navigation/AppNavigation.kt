@@ -77,6 +77,8 @@ fun AppNavigation(container: AppContainer) {
                 mensajeError = estado.mensajeError,
                 cargando = estado.cargando,
                 onIngresar = vm::ingresar,
+                onCorreoCambiado = vm::correoCambiado,
+                onContrasenaCambiada = vm::contrasenaCambiada,
             )
         }
 
@@ -86,6 +88,7 @@ fun AppNavigation(container: AppContainer) {
                 admin = admin,
                 solicitudRepo = container.solicitudRepository,
                 onCerrarSesion = cerrarSesion,
+                gestionRepo = container.gestionSolicitudesRepository,
                 contenidoSolicitudes = { SolicitudesCoordinador(repo = container.gestionSolicitudesRepository) },
             )
         }

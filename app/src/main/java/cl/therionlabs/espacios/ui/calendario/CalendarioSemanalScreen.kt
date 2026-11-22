@@ -121,7 +121,7 @@ private fun EncabezadoDia(fecha: LocalDate) {
 }
 
 @Composable
-private fun TarjetaReserva(reserva: SolicitudDetalle) {
+internal fun TarjetaReserva(reserva: SolicitudDetalle) {
     Surface(
         color = colorEstado(reserva.solicitud.estado),
         shape = RoundedCornerShape(12.dp),

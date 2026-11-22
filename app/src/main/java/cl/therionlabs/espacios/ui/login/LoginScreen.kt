@@ -60,7 +60,9 @@ fun LoginScreen(
     errorCorreo: String? = null,
     errorContrasena: String? = null,
     cargando: Boolean = false,
-    onIngresar: (correo: String, contrasena: String) -> Unit = { _, _ -> }
+    onIngresar: (correo: String, contrasena: String) -> Unit = { _, _ -> },
+    onCorreoCambiado: () -> Unit = {},
+    onContrasenaCambiada: () -> Unit = {},
 ) {
     var correo by rememberSaveable { mutableStateOf("") }
     var contrasena by rememberSaveable { mutableStateOf("") }
@@ -118,7 +120,7 @@ fun LoginScreen(
 
                     OutlinedTextField(
                         value = correo,
-                        onValueChange = { correo = it },
+                        onValueChange = { correo = it; onCorreoCambiado() },
                         label = { Text("Correo") },
                         leadingIcon = { Icon(Icons.Filled.Email, contentDescription = null) },
                         singleLine = true,
@@ -133,7 +135,7 @@ fun LoginScreen(
 
                     OutlinedTextField(
                         value = contrasena,
-                        onValueChange = { contrasena = it },
+                        onValueChange = { contrasena = it; onContrasenaCambiada() },
                         label = { Text("Contraseña") },
                         leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
                         trailingIcon = {

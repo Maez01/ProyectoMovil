@@ -43,8 +43,7 @@ import cl.therionlabs.espacios.data.local.entity.UsuarioEntity
 import cl.therionlabs.espacios.data.repository.EspacioRepository
 import cl.therionlabs.espacios.data.repository.SolicitudRepository
 import cl.therionlabs.espacios.data.repository.GestionSolicitudesRepository
-import cl.therionlabs.espacios.ui.calendario.CalendarioSemanalScreen
-import cl.therionlabs.espacios.ui.calendario.CalendarioViewModel
+import cl.therionlabs.espacios.ui.calendario.CalendarioReservas
 
 // Rutas internas de la vista Coordinador
 object RutasCoordinador {
@@ -95,7 +94,7 @@ fun CoordinadorHome(
             // Solo el calendario no trae barra superior propia
             if (rutaActual == RutasCoordinador.CALENDARIO) {
                 TopAppBar(
-                    title = { Text("Calendario semanal", fontWeight = FontWeight.Bold) },
+                    title = { Text("Calendario", fontWeight = FontWeight.Bold) },
                     actions = {
                         IconButton(onClick = onCerrarSesion) {
                             Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = "Cerrar sesión")
@@ -195,14 +194,7 @@ fun CoordinadorHome(
             }
 
             composable(RutasCoordinador.CALENDARIO) {
-                val vm: CalendarioViewModel = viewModel(factory = CalendarioViewModel.factory(solicitudRepo))
-                val estado by vm.estado.collectAsStateWithLifecycle()
-                CalendarioSemanalScreen(
-                    estado = estado,
-                    onAnterior = vm::semanaAnterior,
-                    onSiguiente = vm::semanaSiguiente,
-                    onHoy = vm::irAHoy,
-                )
+                CalendarioReservas(repo = gestionRepo)
             }
         }
     }

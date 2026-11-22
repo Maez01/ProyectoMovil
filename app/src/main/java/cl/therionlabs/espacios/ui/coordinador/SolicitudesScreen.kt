@@ -192,6 +192,7 @@ private fun FiltrosEstado(filtro: EstadoSolicitud, onCambiarFiltro: (EstadoSolic
         EstadoSolicitud.RECHAZADA,
         EstadoSolicitud.EN_CONFLICTO,
         EstadoSolicitud.CANCELACION_SOLICITADA,
+        EstadoSolicitud.NO_UTILIZADA,
     )
     Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
