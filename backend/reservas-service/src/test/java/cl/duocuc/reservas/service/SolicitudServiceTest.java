@@ -18,6 +18,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import cl.duocuc.reservas.dto.BloqueOcupado;
 import cl.duocuc.reservas.exception.AccesoDenegadoException;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.Resource;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -569,5 +571,37 @@ class SolicitudServiceTest {
 
         assertTrue(error.getMessage().contains("Ya subiste"));
         verify(almacenFotos, never()).guardar(any(), any(), any());
+    }
+
+    // ---------- Fotos: ver ----------
+
+    @Test
+    void foto_elCoordinadorVeLaDeCualquierRelator() {
+        Solicitud s = solicitud(1L, 1L, 4, 5, EstadoSolicitud.EN_USO); // es del relator 3
+        s.setFotoAntes("solicitud-1-antes.jpg");
+        when(repo.findById(1L)).thenReturn(Optional.of(s));
+        Resource archivo = new ByteArrayResource(new byte[]{1});
+        when(almacenFotos.leer("solicitud-1-antes.jpg")).thenReturn(archivo);
+
+        assertSame(archivo, service.foto(1L, "antes", GESTOR, true));
+    }
+
+    @Test
+    void foto_otroRelatorNoPuedeVerla() {
+        Solicitud s = solicitud(1L, 1L, 4, 5, EstadoSolicitud.EN_USO); // es del relator 3
+        s.setFotoAntes("solicitud-1-antes.jpg");
+        when(repo.findById(1L)).thenReturn(Optional.of(s));
+
+        assertThrows(AccesoDenegadoException.class, () -> service.foto(1L, "antes", 4L, false));
+        verify(almacenFotos, never()).leer(any());
+    }
+
+    @Test
+    void foto_sinFotoDeTerminoDa404() {
+        Solicitud s = solicitud(1L, 1L, 4, 5, EstadoSolicitud.EN_USO);
+        s.setFotoAntes("solicitud-1-antes.jpg");
+        when(repo.findById(1L)).thenReturn(Optional.of(s));
+
+        assertThrows(RecursoNoEncontradoException.class, () -> service.foto(1L, "despues", 3L, false));
     }
 }
