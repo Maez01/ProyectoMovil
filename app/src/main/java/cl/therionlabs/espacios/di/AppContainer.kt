@@ -15,7 +15,7 @@ class AppContainer(context: Context){
 
     val usuarioRepository = UsuarioRepository(RetrofitCliente.usuariosApi)
     val solicitudRepository = SolicitudRepository(db)
-    val relatorRepository = RelatorRepository(db)
+    val relatorRepository = RelatorRepository(db, RetrofitCliente.reservasApi)
     val espacioRepository = EspacioRepository(RetrofitCliente.reservasApi)
     val gestionSolicitudesRepository = GestionSolicitudesRepository(RetrofitCliente.reservasApi)
 
