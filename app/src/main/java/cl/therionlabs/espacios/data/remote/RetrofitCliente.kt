@@ -1,5 +1,6 @@
 package cl.therionlabs.espacios.data.remote
 
+import cl.therionlabs.espacios.BuildConfig
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
@@ -19,7 +20,10 @@ object RetrofitCliente {
             chain.proceed(pedido)
         }
         // Muestra en Logcat cada petición y respuesta (filtrar por "okhttp")
-        .addInterceptor(HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BODY })
+        .addInterceptor(HttpLoggingInterceptor().apply {
+            // En debug muestra todo en Logcat; en el APK release no registra nada (ni tokens ni claves)
+            level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BODY else HttpLoggingInterceptor.Level.NONE
+        })
         .build()
 
     val reservasApi: ReservasApi = Retrofit.Builder()
