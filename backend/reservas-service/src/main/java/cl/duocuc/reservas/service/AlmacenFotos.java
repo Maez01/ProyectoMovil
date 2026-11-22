@@ -1,7 +1,10 @@
 package cl.duocuc.reservas.service;
 
 import cl.duocuc.reservas.exception.ReglaNegocioException;
+import cl.duocuc.reservas.exception.RecursoNoEncontradoException;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -44,5 +47,14 @@ public class AlmacenFotos {
             throw new IllegalStateException("No se pudo guardar la foto", e);
         }
         return nombre;
+    }
+
+    // Devuelve la foto guardada para enviarla al celular
+    public Resource leer(String nombre) {
+        Path archivo = carpeta.resolve(nombre).normalize();
+        if (!archivo.startsWith(carpeta) || !Files.isRegularFile(archivo)) {
+            throw new RecursoNoEncontradoException("No se encontró la foto " + nombre);
+        }
+        return new FileSystemResource(archivo);
     }
 }

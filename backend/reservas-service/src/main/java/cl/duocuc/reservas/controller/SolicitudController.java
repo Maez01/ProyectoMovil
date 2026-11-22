@@ -5,6 +5,9 @@ import cl.duocuc.reservas.dto.BloqueOcupado;
 import cl.duocuc.reservas.dto.NuevaSolicitudRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.core.io.Resource;
+import org.springframework.http.MediaTypeFactory;
+import org.springframework.http.ResponseEntity;
 import cl.duocuc.reservas.dto.RechazoRequest;
 import cl.duocuc.reservas.dto.ResultadoConfirmacion;
 import cl.duocuc.reservas.model.EstadoSolicitud;
@@ -147,6 +150,20 @@ public class SolicitudController {
                                  @RequestParam("foto") MultipartFile foto,
                                  @AuthenticationPrincipal Jwt jwt) {
         return service.registrarFotoDespues(id, idUsuario(jwt), foto);
+    }
+
+    // Ver una foto ("antes" o "despues"): el relator solo las de sus reservas; coordinador y admin, todas
+    @GetMapping("/{id}/foto/{momento}")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<Resource> verFoto(@PathVariable Long id,
+                                            @PathVariable String momento,
+                                            @AuthenticationPrincipal Jwt jwt) {
+        String rol = jwt.getClaimAsString("rol");
+        boolean esGestor = "COORDINADOR".equals(rol) || "ADMIN".equals(rol);
+        Resource foto = service.foto(id, momento, idUsuario(jwt), esGestor);
+        return ResponseEntity.ok()
+                .contentType(MediaTypeFactory.getMediaType(foto).orElse(MediaType.APPLICATION_OCTET_STREAM))
+                .body(foto);
     }
 
     // El "sub" del token es el id del usuario que hace la petición

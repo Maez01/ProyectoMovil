@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import org.springframework.web.multipart.MultipartFile;
@@ -175,6 +176,24 @@ public class SolicitudService {
         }
         solicitud.setFotoDespues(almacenFotos.guardar(foto, id, "despues"));
         return repo.save(solicitud);
+    }
+
+    // ---------- Fotos: ver ----------
+
+    // El relator ve las fotos de sus reservas; coordinador y admin, las de todas
+    @Transactional(readOnly = true)
+    public Resource foto(Long id, String momento, Long usuarioId, boolean esGestor) {
+        Solicitud solicitud = esGestor ? obtener(id) : propia(id, usuarioId);
+        String nombre = switch (momento) {
+            case "antes" -> solicitud.getFotoAntes();
+            case "despues" -> solicitud.getFotoDespues();
+            default -> throw new ReglaNegocioException("La foto debe ser \"antes\" o \"despues\"");
+        };
+        if (nombre == null) {
+            throw new RecursoNoEncontradoException("Esta reserva no tiene foto de "
+                    + (momento.equals("antes") ? "inicio" : "término"));
+        }
+        return almacenFotos.leer(nombre);
     }
 
     // ---------- Coordinador: confirmar ----------
