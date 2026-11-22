@@ -45,7 +45,7 @@ services:
     volumes:
       # La clave de Firebase se monta desde fuera del repo (ruta en el archivo .env)
       - ${FIREBASE_CLAVE:-./sin-firebase.json}:/run/secrets/firebase.json:ro
-      - # Fotos de las reservas: sobreviven a los rebuild
+      # Fotos de las reservas: sobreviven a los rebuild
       - fotos_data:/app/fotos
     depends_on:
       mysql:
