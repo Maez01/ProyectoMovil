@@ -41,9 +41,12 @@ services:
       DATOS_PRUEBA: ${DATOS_PRUEBA:-true}
       FIREBASE_CREDENCIALES: /run/secrets/firebase.json
       TZ: America/Santiago
+      FOTOS_CARPETA: /app/fotos
     volumes:
       # La clave de Firebase se monta desde fuera del repo (ruta en el archivo .env)
       - ${FIREBASE_CLAVE:-./sin-firebase.json}:/run/secrets/firebase.json:ro
+      - # Fotos de las reservas: sobreviven a los rebuild
+      - fotos_data:/app/fotos
     depends_on:
       mysql:
         condition: service_healthy
@@ -64,3 +67,4 @@ services:
 
 volumes:
   mysql_data:
+  fotos_data:

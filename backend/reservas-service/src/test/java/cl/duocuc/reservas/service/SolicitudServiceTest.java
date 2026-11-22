@@ -27,6 +27,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.*;
+import org.springframework.mock.web.MockMultipartFile;
+import java.time.LocalDateTime;
 
 @ExtendWith(MockitoExtension.class)
 class SolicitudServiceTest {
@@ -43,6 +45,9 @@ class SolicitudServiceTest {
     @Mock
     private EspacioService espacioService;
 
+    @Mock
+    private AlmacenFotos almacenFotos;
+
     // "Hoy" fijo: viernes 20-11-2026 a las 10:00 en Chile (FECHA queda justo a 14 días)
     private final Clock reloj = Clock.fixed(Instant.parse("2026-11-20T13:00:00Z"), ZoneId.of("America/Santiago"));
 
@@ -50,7 +55,7 @@ class SolicitudServiceTest {
 
     @BeforeEach
     void preparar() {
-        service = new SolicitudService(repo, notificador, espacioService, reloj);
+        service = new SolicitudService(repo, notificador, espacioService, reloj, almacenFotos, 15);
     }
 
     // ---------- Apoyo ----------
@@ -473,5 +478,54 @@ class SolicitudServiceTest {
 
         assertThrows(AccesoDenegadoException.class, () -> service.cancelarPorRelator(1L, 4L));
         verify(repo, never()).save(any());
+    }
+
+    // ---------- Relator: confirmar uso ----------
+
+    // Service con el reloj en una fecha y hora de Chile (para probar la ventana de 15 minutos)
+    private SolicitudService servicioALas(LocalDateTime momento) {
+        ZoneId chile = ZoneId.of("America/Santiago");
+        Clock fijo = Clock.fixed(momento.atZone(chile).toInstant(), chile);
+        return new SolicitudService(repo, notificador, espacioService, fijo, almacenFotos, 15);
+    }
+
+    private final MockMultipartFile foto =
+            new MockMultipartFile("foto", "sala.jpg", "image/jpeg", new byte[]{1, 2, 3});
+
+    @Test
+    void confirmarUso_dentroDeLos15MinutosQuedaEnUso() {
+        Solicitud s = solicitud(1L, 1L, 4, 5, EstadoSolicitud.CONFIRMADA); // módulo 4 parte 10:11
+        when(repo.findById(1L)).thenReturn(Optional.of(s));
+        when(almacenFotos.guardar(foto, 1L, "antes")).thenReturn("solicitud-1-antes.jpg");
+        guardarDevuelveLoMismo();
+
+        Solicitud enUso = servicioALas(FECHA.atTime(10, 15)).confirmarUso(1L, 3L, foto);
+
+        assertEquals(EstadoSolicitud.EN_USO, enUso.getEstado());
+        assertEquals("solicitud-1-antes.jpg", enUso.getFotoAntes());
+    }
+
+    @Test
+    void confirmarUso_antesDeLaHoraFallaSinGuardarFoto() {
+        Solicitud s = solicitud(1L, 1L, 4, 5, EstadoSolicitud.CONFIRMADA);
+        when(repo.findById(1L)).thenReturn(Optional.of(s));
+
+        ReglaNegocioException error = assertThrows(ReglaNegocioException.class,
+                () -> servicioALas(FECHA.atTime(10, 5)).confirmarUso(1L, 3L, foto));
+
+        assertTrue(error.getMessage().contains("Aún no"));
+        verify(almacenFotos, never()).guardar(any(), any(), any());
+    }
+
+    @Test
+    void confirmarUso_despuesDe15MinutosFalla() {
+        Solicitud s = solicitud(1L, 1L, 4, 5, EstadoSolicitud.CONFIRMADA);
+        when(repo.findById(1L)).thenReturn(Optional.of(s));
+
+        ReglaNegocioException error = assertThrows(ReglaNegocioException.class,
+                () -> servicioALas(FECHA.atTime(10, 30)).confirmarUso(1L, 3L, foto));
+
+        assertTrue(error.getMessage().contains("venció"));
+        verify(almacenFotos, never()).guardar(any(), any(), any());
     }
 }

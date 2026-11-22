@@ -7,3 +7,6 @@ out/
 
 # Secretos locales (JWT_SECRET, ruta de la clave de Firebase)
 .env
+
+# Fotos subidas al probar reservas-service desde IntelliJ
+fotos/

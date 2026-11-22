@@ -6,6 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.util.Map;
 
@@ -25,6 +26,12 @@ public class ManejadorErrores {
     @ExceptionHandler(AccesoDenegadoException.class)
     public ResponseEntity<Map<String, String>> accesoDenegado(AccesoDenegadoException e) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("mensaje", e.getMessage()));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Map<String, String>> fotoMuyGrande(MaxUploadSizeExceededException e) {
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                .body(Map.of("mensaje", "La foto supera el máximo de 10 MB"));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
