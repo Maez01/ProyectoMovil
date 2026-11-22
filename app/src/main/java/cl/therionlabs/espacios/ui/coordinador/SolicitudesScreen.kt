@@ -57,6 +57,7 @@ import cl.therionlabs.espacios.data.local.entity.UsuarioEntity
 import cl.therionlabs.espacios.domain.EstadoSolicitud
 import cl.therionlabs.espacios.domain.Rol
 import cl.therionlabs.espacios.ui.theme.TherionEspaciosTheme
+import cl.therionlabs.espacios.ui.relator.MiniaturaFoto
 import cl.therionlabs.espacios.ui.theme.RojoError
 import cl.therionlabs.espacios.ui.theme.VerdeExito
 import java.time.LocalDate
@@ -106,6 +107,7 @@ fun SolicitudesScreen(
     onMotivoCancelacionChange: (String) -> Unit = {},
     onEnviarCancelacion: () -> Unit = {},
     onCerrarCancelacion: () -> Unit = {},
+    cargarFoto: suspend (Long, String) -> ByteArray? = { _, _ -> null },
     onCerrarSesion: (() -> Unit)? = null,
 ) {
     Scaffold(
@@ -145,6 +147,7 @@ fun SolicitudesScreen(
                             onAprobarCancelacion = onAprobarCancelacion,
                             onRechazarCancelacion = onRechazarCancelacion,
                             onCancelarReserva = onCancelarReserva,
+                            cargarFoto = cargarFoto,
                             modifier = Modifier.animateItem(),
                         )
                     }
@@ -192,6 +195,8 @@ private fun FiltrosEstado(filtro: EstadoSolicitud, onCambiarFiltro: (EstadoSolic
         EstadoSolicitud.RECHAZADA,
         EstadoSolicitud.EN_CONFLICTO,
         EstadoSolicitud.CANCELACION_SOLICITADA,
+        EstadoSolicitud.EN_USO,
+        EstadoSolicitud.NO_UTILIZADA,
     )
     Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -215,6 +220,7 @@ private fun TarjetaSolicitud(
     onAprobarCancelacion: (SolicitudItem) -> Unit,
     onRechazarCancelacion: (SolicitudItem) -> Unit,
     onCancelarReserva: (SolicitudItem) -> Unit,
+    cargarFoto: suspend (Long, String) -> ByteArray?,
     modifier: Modifier = Modifier,
 ) {
     val solicitud = item.detalle.solicitud
@@ -316,6 +322,25 @@ private fun TarjetaSolicitud(
                 }
             } else {
                 Text("Estado: ${solicitud.estado.etiqueta}", style = MaterialTheme.typography.labelLarge)
+            }
+
+            // Fotos de inicio y término: para revisar si la sala se recibió y entregó en buen estado
+            if (solicitud.fotoAntes != null) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.padding(top = 8.dp),
+                ) {
+                    MiniaturaFoto(
+                        titulo = "Inicio",
+                        foto = solicitud.fotoAntes,
+                        cargar = { cargarFoto(solicitud.id, "antes") },
+                    )
+                    MiniaturaFoto(
+                        titulo = "Término",
+                        foto = solicitud.fotoDespues,
+                        cargar = { cargarFoto(solicitud.id, "despues") },
+                    )
+                }
             }
         }
     }

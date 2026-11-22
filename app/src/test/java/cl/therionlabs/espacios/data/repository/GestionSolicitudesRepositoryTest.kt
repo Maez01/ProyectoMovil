@@ -22,6 +22,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.IOException
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertNull
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class GestionSolicitudesRepositoryTest {
@@ -191,5 +194,21 @@ class GestionSolicitudesRepositoryTest {
                 solicitudDto(1, 3, 4, EstadoSolicitud.CANCELADA)
 
         assertTrue(repo.cancelarPorGestor(1, " Relator con licencia ") is Resultado.Exito)
+    }
+
+    // ---------- Fotos ----------
+
+    @Test
+    fun descargarFoto_devuelveLosBytes() = runTest {
+        coEvery { api.descargarFoto(5, "despues") } returns byteArrayOf(9, 8).toResponseBody()
+
+        assertArrayEquals(byteArrayOf(9, 8), repo.descargarFoto(5, "despues"))
+    }
+
+    @Test
+    fun descargarFoto_conError_devuelveNull() = runTest {
+        coEvery { api.descargarFoto(5, "despues") } throws errorHttp(404, "Esta reserva no tiene foto de término")
+
+        assertNull(repo.descargarFoto(5, "despues"))
     }
 }

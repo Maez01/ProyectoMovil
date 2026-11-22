@@ -246,6 +246,7 @@ fun SolicitudesCoordinador(
         onEnviarCancelacion = vm::enviarCancelacion,
         onCerrarCancelacion = vm::cerrarCancelacion,
         onCerrarSesion = onCerrarSesion,
+        cargarFoto = vm::descargarFoto,
     )
 }
 
