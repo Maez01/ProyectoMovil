@@ -162,6 +162,21 @@ public class SolicitudService {
         return repo.save(solicitud);
     }
 
+    // ---------- Relator: foto de término ----------
+
+    // Solo una vez, con la reserva en uso y la foto de inicio ya tomada
+    public Solicitud registrarFotoDespues(Long id, Long relatorId, MultipartFile foto) {
+        Solicitud solicitud = propia(id, relatorId);
+        if (solicitud.getEstado() != EstadoSolicitud.EN_USO || solicitud.getFotoAntes() == null) {
+            throw new ReglaNegocioException("Primero debes confirmar el uso con la foto de inicio");
+        }
+        if (solicitud.getFotoDespues() != null) {
+            throw new ReglaNegocioException("Ya subiste la foto de término de esta reserva");
+        }
+        solicitud.setFotoDespues(almacenFotos.guardar(foto, id, "despues"));
+        return repo.save(solicitud);
+    }
+
     // ---------- Coordinador: confirmar ----------
 
     public ResultadoConfirmacion confirmar(Long id, Long gestorId) {
