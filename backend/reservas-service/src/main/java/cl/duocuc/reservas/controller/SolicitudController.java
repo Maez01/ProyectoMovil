@@ -1,6 +1,8 @@
 package cl.duocuc.reservas.controller;
 
 import cl.duocuc.reservas.dto.CancelacionRequest;
+import cl.duocuc.reservas.dto.NuevaSolicitudRequest;
+import org.springframework.http.HttpStatus;
 import cl.duocuc.reservas.dto.RechazoRequest;
 import cl.duocuc.reservas.dto.ResultadoConfirmacion;
 import cl.duocuc.reservas.model.EstadoSolicitud;
@@ -16,12 +18,13 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
+
 @RestController
 @RequestMapping("/api/solicitudes")
 public class SolicitudController {
 
     private static final String GESTORES = "hasAnyRole('COORDINADOR','ADMIN')";
-
+    private static final String RELATOR = "hasRole('RELATOR')";
     private final SolicitudService service;
     private final ControlAsistenciaService controlAsistencia;
 
@@ -94,6 +97,18 @@ public class SolicitudController {
     }
 
     // ---------- Relator (los agrega B aquí abajo) ----------
+    @PostMapping
+    @PreAuthorize(RELATOR)
+    @ResponseStatus(HttpStatus.CREATED)
+    public Solicitud crear(@Valid @RequestBody NuevaSolicitudRequest body, @AuthenticationPrincipal Jwt jwt) {
+        return service.crear(body, idUsuario(jwt), jwt.getClaimAsString("nombre"));
+    }
+
+    @GetMapping("/mias")
+    @PreAuthorize(RELATOR)
+    public List<Solicitud> misSolicitudes(@AuthenticationPrincipal Jwt jwt) {
+        return service.misSolicitudes(idUsuario(jwt));
+    }
 
     // El "sub" del token es el id del usuario que hace la petición
     private Long idUsuario(Jwt jwt) {
