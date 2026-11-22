@@ -209,6 +209,7 @@ fun RelatorHome(
                     onFotoFinalTomada = vm::fotoFinalTomada,
                     onCancelar = vm::cancelar,
                     onMensaje = vm::mostrarMensaje,
+                    cargarFoto = vm::descargarFoto,
                 )
             }
         }

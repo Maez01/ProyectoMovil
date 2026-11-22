@@ -9,6 +9,7 @@ import cl.therionlabs.espacios.data.local.entity.SolicitudDetalle
 import cl.therionlabs.espacios.data.repository.Equipo
 import cl.therionlabs.espacios.data.repository.RelatorRepository
 import cl.therionlabs.espacios.data.repository.SolicitudRepository
+import cl.therionlabs.espacios.data.remote.mensajeDeError
 import cl.therionlabs.espacios.domain.ModulosHorarios
 import cl.therionlabs.espacios.domain.ValidadorReserva
 import cl.therionlabs.espacios.domain.EstadoSolicitud
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.io.File
 import cl.therionlabs.espacios.data.local.entity.SolicitudEntity
 import cl.therionlabs.espacios.data.repository.Resultado
 import cl.therionlabs.espacios.domain.VentanaUso
@@ -138,15 +140,20 @@ class RelatorViewModel(
         val inicio = estado.moduloInicio ?: return
         viewModelScope.launch {
             _busqueda.update { it.copy(cargando = true) }
-            val lista = relatorRepo.buscarDisponibles(
-                fecha = fecha,
-                moduloInicio = inicio,
-                moduloFin = ModulosHorarios.moduloFin(inicio, estado.horas),
-                capacidadMinima = estado.capacidadTexto.toIntOrNull(),
-                zona = estado.zona,
-                equipos = estado.equipos,
-            )
-            _busqueda.update { it.copy(cargando = false, resultados = lista) }
+            try {
+                val lista = relatorRepo.buscarDisponibles(
+                    fecha = fecha,
+                    moduloInicio = inicio,
+                    moduloFin = ModulosHorarios.moduloFin(inicio, estado.horas),
+                    capacidadMinima = estado.capacidadTexto.toIntOrNull(),
+                    zona = estado.zona,
+                    equipos = estado.equipos,
+                )
+                _busqueda.update { it.copy(cargando = false, resultados = lista) }
+            } catch (e: Exception) {
+                _busqueda.update { it.copy(cargando = false) }
+                _mensaje.value = mensajeDeError(e)
+            }
         }
     }
 
@@ -168,8 +175,12 @@ class RelatorViewModel(
             return
         }
         viewModelScope.launch {
-            val ocupados = relatorRepo.modulosOcupados(espacio.id, fecha)
-            _disponibilidad.value = DisponibilidadUiState(espacio, fecha, ocupados)
+            try {
+                val ocupados = relatorRepo.modulosOcupados(espacio.id, fecha)
+                _disponibilidad.value = DisponibilidadUiState(espacio, fecha, ocupados)
+            } catch (e: Exception) {
+                _mensaje.value = mensajeDeError(e)
+            }
         }
     }
 
@@ -256,35 +267,38 @@ class RelatorViewModel(
                 false
             }
             VentanaUso.VENCIDA -> {
-                // El repositorio marca la reserva como No utilizada (la ruta no se usa en este caso)
-                viewModelScope.launch {
-                    val resultado = relatorRepo.confirmarUso(solicitud.id, relatorId, rutaFoto = "")
-                    if (resultado is Resultado.Error) _mensaje.value = resultado.mensaje
-                }
+                // El backend la marca como No utilizada; se recarga para ver el estado nuevo
+                _mensaje.value = "El plazo de 15 minutos venció. La reserva quedará como No utilizada"
+                relatorRepo.recargar()
                 false
             }
         }
     }
 
     // Se llama cuando la cámara devolvió la foto inicial
+    // Se llama cuando la cámara devolvió la foto inicial: se sube al backend
     fun fotoInicialTomada(solicitud: SolicitudEntity, ruta: String) {
         viewModelScope.launch {
-            _mensaje.value = when (val resultado = relatorRepo.confirmarUso(solicitud.id, relatorId, ruta)) {
+            _mensaje.value = when (val resultado = relatorRepo.confirmarUso(solicitud.id, File(ruta))) {
                 is Resultado.Exito -> "Uso confirmado. Recuerda tomar la foto al terminar"
                 is Resultado.Error -> resultado.mensaje
             }
         }
     }
 
-    // Se llama cuando la cámara devolvió la foto de término
+    // Se llama cuando la cámara devolvió la foto de término: se sube al backend
     fun fotoFinalTomada(solicitud: SolicitudEntity, ruta: String) {
         viewModelScope.launch {
-            _mensaje.value = when (val resultado = relatorRepo.registrarFotoDespues(solicitud.id, relatorId, ruta)) {
+            _mensaje.value = when (val resultado = relatorRepo.registrarFotoDespues(solicitud.id, File(ruta))) {
                 is Resultado.Exito -> "Foto de término guardada"
                 is Resultado.Error -> resultado.mensaje
             }
         }
     }
+
+    // Para las miniaturas: descarga la foto desde el servidor
+    suspend fun descargarFoto(solicitudId: Long, momento: String): ByteArray? =
+        relatorRepo.descargarFoto(solicitudId, momento)
 
     companion object {
         fun factory(

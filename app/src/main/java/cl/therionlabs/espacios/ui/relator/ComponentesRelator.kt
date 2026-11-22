@@ -25,6 +25,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -100,11 +103,16 @@ fun EtiquetaEstado(estado: EstadoSolicitud) {
     }
 }
 
-// Miniatura de una foto de la reserva (RF18); si no hay foto muestra un recuadro gris
+// Miniatura de una foto de la reserva. La imagen se descarga del servidor con "cargar";
+// si la reserva no tiene foto muestra un recuadro gris
 @Composable
-fun MiniaturaFoto(ruta: String?, titulo: String) {
-    val imagen by produceState<ImageBitmap?>(initialValue = null, ruta) {
-        value = ruta?.let { cargarMiniatura(it) }
+fun MiniaturaFoto(titulo: String, foto: String?, cargar: suspend () -> ByteArray?) {
+    var fallo by remember(foto) { mutableStateOf(false) }
+    val imagen by produceState<ImageBitmap?>(initialValue = null, foto) {
+        if (foto != null) {
+            value = cargar()?.let { decodificarMiniatura(it) }
+            fallo = value == null
+        }
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
@@ -124,7 +132,11 @@ fun MiniaturaFoto(ruta: String?, titulo: String) {
                 )
             } else {
                 Text(
-                    if (ruta == null) "Sin foto" else "Cargando…",
+                    when {
+                        foto == null -> "Sin foto"
+                        fallo -> "No disponible"
+                        else -> "Cargando…"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                 )
             }
@@ -133,8 +145,8 @@ fun MiniaturaFoto(ruta: String?, titulo: String) {
     }
 }
 
-// Lee la foto en tamaño reducido y en un hilo de fondo, para no congelar la pantalla (RNF07)
-private suspend fun cargarMiniatura(ruta: String): ImageBitmap? = withContext(Dispatchers.IO) {
+// Reduce la foto y la decodifica en un hilo de fondo, para no congelar la pantalla (RNF07)
+private suspend fun decodificarMiniatura(bytes: ByteArray): ImageBitmap? = withContext(Dispatchers.Default) {
     val opciones = BitmapFactory.Options().apply { inSampleSize = 8 }
-    BitmapFactory.decodeFile(ruta, opciones)?.asImageBitmap()
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opciones)?.asImageBitmap()
 }
