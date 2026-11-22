@@ -15,6 +15,9 @@ public interface SolicitudRepository extends JpaRepository<Solicitud, Long> {
 
     List<Solicitud> findByEspacioIdAndFecha(Long espacioId, LocalDate fecha);
 
+    // Para los horarios ocupados de todas las salas en un día
+    List<Solicitud> findByFecha(LocalDate fecha);
+
     List<Solicitud> findByRelatorIdOrderByFechaDescModuloInicioAsc(Long relatorId);
 
     // Para el control de no utilizadas: confirmadas de hoy o días anteriores

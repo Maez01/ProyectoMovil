@@ -16,6 +16,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.List;
 import cl.duocuc.reservas.exception.AccesoDenegadoException;
+import cl.duocuc.reservas.dto.BloqueOcupado;
 
 @Service
 @Transactional
@@ -89,6 +90,20 @@ public class SolicitudService {
     @Transactional(readOnly = true)
     public List<Solicitud> misSolicitudes(Long relatorId) {
         return repo.findByRelatorIdOrderByFechaDescModuloInicioAsc(relatorId);
+    }
+
+    // ---------- Relator: horarios ocupados ----------
+
+    // Bloques que ocupan salas ese día (sin datos de quién ni para qué)
+    @Transactional(readOnly = true)
+    public List<BloqueOcupado> ocupadas(LocalDate fecha, Long espacioId) {
+        List<Solicitud> delDia = espacioId == null
+                ? repo.findByFecha(fecha)
+                : repo.findByEspacioIdAndFecha(espacioId, fecha);
+        return delDia.stream()
+                .filter(s -> s.getEstado().ocupaEspacio())
+                .map(BloqueOcupado::de)
+                .toList();
     }
 
     // ---------- Coordinador: confirmar ----------

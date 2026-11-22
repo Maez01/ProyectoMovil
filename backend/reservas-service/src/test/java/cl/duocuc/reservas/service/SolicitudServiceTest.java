@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import cl.duocuc.reservas.dto.BloqueOcupado;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -403,5 +404,30 @@ class SolicitudServiceTest {
 
         assertEquals(suyas, service.misSolicitudes(3L));
         verify(repo, never()).findAllByOrderByFechaAscModuloInicioAsc();
+    }
+
+    // ---------- Relator: horarios ocupados ----------
+
+    @Test
+    void ocupadas_soloDevuelveLasQueOcupanLaSala() {
+        when(repo.findByFecha(FECHA)).thenReturn(List.of(
+                solicitud(1L, 1L, 3, 4, EstadoSolicitud.CONFIRMADA),
+                solicitud(2L, 1L, 5, 6, EstadoSolicitud.PENDIENTE),
+                solicitud(3L, 2L, 1, 2, EstadoSolicitud.CANCELACION_SOLICITADA),
+                solicitud(4L, 2L, 7, 8, EstadoSolicitud.RECHAZADA)));
+
+        List<BloqueOcupado> bloques = service.ocupadas(FECHA, null);
+
+        assertEquals(2, bloques.size());
+        assertEquals(new BloqueOcupado(1L, FECHA, 3, 4), bloques.get(0));
+        assertEquals(new BloqueOcupado(2L, FECHA, 1, 2), bloques.get(1));
+    }
+
+    @Test
+    void ocupadas_conSalaBuscaSoloEsaSala() {
+        when(repo.findByEspacioIdAndFecha(1L, FECHA)).thenReturn(List.of());
+
+        assertTrue(service.ocupadas(FECHA, 1L).isEmpty());
+        verify(repo, never()).findByFecha(any());
     }
 }
