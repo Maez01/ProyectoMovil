@@ -4,6 +4,7 @@ import cl.duocuc.reservas.dto.CancelacionRequest;
 import cl.duocuc.reservas.dto.BloqueOcupado;
 import cl.duocuc.reservas.dto.NuevaSolicitudRequest;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import cl.duocuc.reservas.dto.RechazoRequest;
 import cl.duocuc.reservas.dto.ResultadoConfirmacion;
 import cl.duocuc.reservas.model.EstadoSolicitud;
@@ -16,6 +17,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.time.LocalDate;
@@ -127,6 +129,15 @@ public class SolicitudController {
     @PreAuthorize(RELATOR)
     public Solicitud cancelar(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
         return service.cancelarPorRelator(id, idUsuario(jwt));
+    }
+
+    // Foto de inicio: confirma que el relator llegó a la sala (multipart/form-data, campo "foto")
+    @PostMapping(value = "/{id}/confirmar-uso", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize(RELATOR)
+    public Solicitud confirmarUso(@PathVariable Long id,
+                                  @RequestParam("foto") MultipartFile foto,
+                                  @AuthenticationPrincipal Jwt jwt) {
+        return service.confirmarUso(id, idUsuario(jwt), foto);
     }
 
     // El "sub" del token es el id del usuario que hace la petición

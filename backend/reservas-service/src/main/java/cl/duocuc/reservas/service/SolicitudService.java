@@ -11,8 +11,10 @@ import cl.duocuc.reservas.repository.SolicitudRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import org.springframework.beans.factory.annotation.Value;
 import java.time.Clock;
 import java.time.DayOfWeek;
+import org.springframework.web.multipart.MultipartFile;
 import java.time.LocalDate;
 import java.util.List;
 import cl.duocuc.reservas.exception.AccesoDenegadoException;
@@ -31,13 +33,18 @@ public class SolicitudService {
     private final Notificador notificador;
     private final EspacioService espacioService;
     private final Clock reloj;
+    private final AlmacenFotos almacenFotos;
+    private final int toleranciaMinutos;
 
     public SolicitudService(SolicitudRepository repo, Notificador notificador,
-                            EspacioService espacioService, Clock reloj) {
+                            EspacioService espacioService, Clock reloj, AlmacenFotos almacenFotos,
+                            @Value("${app.no-utilizada.tolerancia-minutos:15}") int toleranciaMinutos) {
         this.repo = repo;
         this.notificador = notificador;
         this.espacioService = espacioService;
         this.reloj = reloj;
+        this.almacenFotos = almacenFotos;
+        this.toleranciaMinutos = toleranciaMinutos;
     }
 
     @Transactional(readOnly = true)
@@ -119,8 +126,7 @@ public class SolicitudService {
         switch (solicitud.getEstado()) {
             case PENDIENTE, EN_CONFLICTO -> solicitud.setEstado(EstadoSolicitud.CANCELADA);
             case CONFIRMADA -> {
-                LocalDateTime inicio = LocalDateTime.of(solicitud.getFecha(),
-                        ModulosHorarios.inicio(solicitud.getModuloInicio()));
+                LocalDateTime inicio = inicioDe(solicitud);
                 if (LocalDateTime.now(reloj).plusHours(HORAS_LIMITE_CANCELACION).isAfter(inicio)) {
                     throw new ReglaNegocioException(
                             "Faltan menos de 24 horas: escribe al coordinador de tu área para cancelar");
@@ -131,6 +137,28 @@ public class SolicitudService {
                     throw new ReglaNegocioException("Ya pediste la cancelación de esta reserva");
             default -> throw new ReglaNegocioException("Esta solicitud ya no se puede cancelar");
         }
+        return repo.save(solicitud);
+    }
+
+    // ---------- Relator: confirmar uso (foto de inicio) ----------
+
+    // Se habilita desde la hora de inicio hasta 15 minutos después
+    public Solicitud confirmarUso(Long id, Long relatorId, MultipartFile foto) {
+        Solicitud solicitud = propia(id, relatorId);
+        if (solicitud.getEstado() != EstadoSolicitud.CONFIRMADA) {
+            throw new ReglaNegocioException("Solo se puede confirmar el uso de una reserva confirmada");
+        }
+        LocalDateTime inicio = inicioDe(solicitud);
+        LocalDateTime ahora = LocalDateTime.now(reloj);
+        if (ahora.isBefore(inicio)) {
+            throw new ReglaNegocioException("Aún no puedes confirmar: se habilita a la hora de inicio");
+        }
+        if (ahora.isAfter(inicio.plusMinutes(toleranciaMinutos))) {
+            throw new ReglaNegocioException("El plazo de " + toleranciaMinutos
+                    + " minutos venció: la reserva quedará como no utilizada");
+        }
+        solicitud.setFotoAntes(almacenFotos.guardar(foto, id, "antes"));
+        solicitud.setEstado(EstadoSolicitud.EN_USO);
         return repo.save(solicitud);
     }
 
@@ -271,5 +299,10 @@ public class SolicitudService {
             throw new AccesoDenegadoException("Solo puedes gestionar tus propias reservas");
         }
         return solicitud;
+    }
+
+    // Fecha y hora exacta en que parte la reserva (ej: módulo 3 el 07-12 -> 2026-12-07T09:31)
+    private LocalDateTime inicioDe(Solicitud solicitud) {
+        return LocalDateTime.of(solicitud.getFecha(), ModulosHorarios.inicio(solicitud.getModuloInicio()));
     }
 }
