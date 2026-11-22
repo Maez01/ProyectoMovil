@@ -6,7 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import cl.therionlabs.espacios.data.local.entity.SolicitudDetalle
-import cl.therionlabs.espacios.data.repository.SolicitudRepository
+import cl.therionlabs.espacios.data.repository.GestionSolicitudesRepository
 import cl.therionlabs.espacios.domain.EstadoSolicitud
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,7 +41,7 @@ fun lunesDe(fecha: LocalDate): LocalDate =
     fecha.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
 class CalendarioViewModel(
-    private val repo: SolicitudRepository,
+    private val repo: GestionSolicitudesRepository,
     private val relatorId: Long? = null,
 ): ViewModel() {
 
@@ -50,7 +50,7 @@ class CalendarioViewModel(
     @OptIn(ExperimentalCoroutinesApi::class)
     val estado: StateFlow<CalendarioUiState> = inicioSemana
         .flatMapLatest { lunes ->
-            repo.observarEntreFechas(lunes, lunes.plusDays(5)).map {lista -> armarSemana(lunes, lista) }
+            repo.observarTodas().map { lista -> armarSemana(lunes, lista) }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CalendarioUiState(lunesDe(
             LocalDate.now())))
@@ -75,7 +75,7 @@ class CalendarioViewModel(
     }
 
     companion object{
-        fun factory(repo: SolicitudRepository, relatorId: Long? = null) = viewModelFactory {
+        fun factory(repo: GestionSolicitudesRepository, relatorId: Long? = null) = viewModelFactory {
             initializer { CalendarioViewModel(repo,relatorId) }
         }
     }

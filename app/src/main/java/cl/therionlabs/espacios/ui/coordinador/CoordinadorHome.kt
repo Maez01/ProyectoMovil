@@ -41,7 +41,6 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import cl.therionlabs.espacios.data.local.entity.UsuarioEntity
 import cl.therionlabs.espacios.data.repository.EspacioRepository
-import cl.therionlabs.espacios.data.repository.SolicitudRepository
 import cl.therionlabs.espacios.data.repository.GestionSolicitudesRepository
 import cl.therionlabs.espacios.ui.calendario.CalendarioSemanalScreen
 import cl.therionlabs.espacios.ui.calendario.CalendarioViewModel
@@ -72,7 +71,6 @@ private val pestanasCoordinador = listOf(
 @Composable
 fun CoordinadorHome(
     coordinador: UsuarioEntity,
-    solicitudRepo: SolicitudRepository,
     espacioRepo: EspacioRepository,
     gestionRepo: GestionSolicitudesRepository,
     onCerrarSesion: () -> Unit,
@@ -195,7 +193,7 @@ fun CoordinadorHome(
             }
 
             composable(RutasCoordinador.CALENDARIO) {
-                val vm: CalendarioViewModel = viewModel(factory = CalendarioViewModel.factory(solicitudRepo))
+                val vm: CalendarioViewModel = viewModel(factory = CalendarioViewModel.factory(gestionRepo))
                 val estado by vm.estado.collectAsStateWithLifecycle()
                 CalendarioSemanalScreen(
                     estado = estado,

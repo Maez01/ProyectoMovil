@@ -8,7 +8,6 @@ import cl.therionlabs.espacios.data.local.entity.EspacioEntity
 import cl.therionlabs.espacios.data.local.entity.SolicitudDetalle
 import cl.therionlabs.espacios.data.repository.Equipo
 import cl.therionlabs.espacios.data.repository.RelatorRepository
-import cl.therionlabs.espacios.data.repository.SolicitudRepository
 import cl.therionlabs.espacios.data.remote.mensajeDeError
 import cl.therionlabs.espacios.domain.ModulosHorarios
 import cl.therionlabs.espacios.domain.ValidadorReserva
@@ -62,10 +61,9 @@ data class SolicitudFormState(
     val enviada: Boolean = false,
 )
 
+// Todo viene del backend: el relator se identifica por el token, no hace falta su id
 class RelatorViewModel(
-    private val solicitudRepo: SolicitudRepository,
     private val relatorRepo: RelatorRepository,
-    private val relatorId: Long,
 ) : ViewModel() {
 
     private val _busqueda = MutableStateFlow(BusquedaUiState())
@@ -301,12 +299,9 @@ class RelatorViewModel(
         relatorRepo.descargarFoto(solicitudId, momento)
 
     companion object {
-        fun factory(
-            solicitudRepo: SolicitudRepository,
-            relatorRepo: RelatorRepository,
-            relatorId: Long,
-        ) = viewModelFactory {
-            initializer { RelatorViewModel(solicitudRepo, relatorRepo, relatorId) }
+        fun factory(relatorRepo: RelatorRepository) = viewModelFactory {
+            initializer { RelatorViewModel(relatorRepo) }
         }
     }
+
 }
