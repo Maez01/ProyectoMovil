@@ -22,11 +22,14 @@ public class UsuarioService {
     private final UsuarioRepository repo;
     private final PasswordEncoder encoder;
     private final TokenService tokens;
+    private final RefreshTokenService refresh;
 
-    public UsuarioService(UsuarioRepository repo, PasswordEncoder encoder, TokenService tokens) {
+    public UsuarioService(UsuarioRepository repo, PasswordEncoder encoder, TokenService tokens,
+                          RefreshTokenService refresh) {
         this.repo = repo;
         this.encoder = encoder;
         this.tokens = tokens;
+        this.refresh = refresh;
     }
 
     // ---------- Login ----------
@@ -38,7 +41,19 @@ public class UsuarioService {
         if (!usuario.isActivo()) {
             throw new CredencialesInvalidasException("Tu cuenta está desactivada. Contacta al administrador");
         }
-        return new LoginResponse(tokens.generar(usuario), UsuarioDto.de(usuario));
+        return new LoginResponse(tokens.generar(usuario), refresh.emitir(usuario), UsuarioDto.de(usuario));
+    }
+
+    // Cambia un refresh válido por un access token nuevo y un refresh nuevo (rotación).
+    // Lee los datos actuales del usuario: si le cambiaron el rol o el nombre, el token nuevo ya los trae
+    public LoginResponse refrescar(String refreshToken) {
+        Usuario usuario = refresh.consumir(refreshToken);
+        return new LoginResponse(tokens.generar(usuario), refresh.emitir(usuario), UsuarioDto.de(usuario));
+    }
+
+    // Logout: invalida el refresh token de este dispositivo
+    public void cerrarSesion(String refreshToken) {
+        refresh.revocar(refreshToken);
     }
 
     // ---------- Consultas ----------
@@ -80,23 +95,35 @@ public class UsuarioService {
             usuario.setActivo(datos.activo());
         }
         // Clave vacía = se mantiene la actual
-        if (datos.clave() != null && !datos.clave().isBlank()) {
+        boolean cambioClave = datos.clave() != null && !datos.clave().isBlank();
+        if (cambioClave) {
             validarClave(datos.clave());
             usuario.setClave(encoder.encode(datos.clave()));
         }
-        return UsuarioDto.de(repo.save(usuario));
+        Usuario guardado = repo.save(usuario);
+        // Nueva contraseña o cuenta desactivada: se cierran sus sesiones abiertas
+        if (cambioClave || !guardado.isActivo()) {
+            refresh.revocarTodos(id);
+        }
+        return UsuarioDto.de(guardado);
     }
 
     public UsuarioDto cambiarActivo(Long id, boolean activo) {
         Usuario usuario = buscar(id);
         usuario.setActivo(activo);
-        return UsuarioDto.de(repo.save(usuario));
+        Usuario guardado = repo.save(usuario);
+        // Desactivado: se cierran todas sus sesiones abiertas
+        if (!activo) {
+            refresh.revocarTodos(id);
+        }
+        return UsuarioDto.de(guardado);
     }
 
     public void eliminar(Long id) {
         if (!repo.existsById(id)) {
             throw new RecursoNoEncontradoException("El usuario " + id + " no existe");
         }
+        refresh.eliminarDe(id);
         repo.deleteById(id);
     }
 

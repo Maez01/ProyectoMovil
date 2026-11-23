@@ -16,11 +16,11 @@ import java.time.temporal.ChronoUnit;
 public class TokenService {
 
     private final JwtEncoder encoder;
-    private final long horas;
+    private final long minutos;
 
-    public TokenService(JwtEncoder encoder, @Value("${app.jwt.horas:8}") long horas) {
+    public TokenService(JwtEncoder encoder, @Value("${app.jwt.minutos:15}") long minutos) {
         this.encoder = encoder;
-        this.horas = horas;
+        this.minutos = minutos;
     }
 
     // sub = id, rol y nombre: lo que reservas-service lee del token
@@ -32,7 +32,7 @@ public class TokenService {
                 .claim("rol", usuario.getRol().name())
                 .claim("nombre", usuario.getNombre())
                 .issuedAt(ahora)
-                .expiresAt(ahora.plus(horas, ChronoUnit.HOURS))
+                .expiresAt(ahora.plus(minutos, ChronoUnit.MINUTES))
                 .build();
         JwsHeader cabecera = JwsHeader.with(MacAlgorithm.HS256).build();
         return encoder.encode(JwtEncoderParameters.from(cabecera, datos)).getTokenValue();

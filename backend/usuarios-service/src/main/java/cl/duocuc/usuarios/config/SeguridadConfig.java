@@ -33,8 +33,9 @@ public class SeguridadConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        // Login: abierto (todavía no hay token)
-                        .requestMatchers(HttpMethod.POST, "/api/usuarios/login").permitAll()
+                        // Login, renovar sesión y logout: abiertos (el access token puede estar vencido)
+                        .requestMatchers(HttpMethod.POST, "/api/usuarios/login",
+                                "/api/usuarios/refrescar", "/api/usuarios/logout").permitAll()
                         // Mis datos: cualquier usuario con sesión
                         .requestMatchers(HttpMethod.GET, "/api/usuarios/yo").authenticated()
                         // Ver usuarios: admin o coordinador (ej. lista de relatores)
