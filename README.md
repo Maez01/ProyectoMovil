@@ -45,9 +45,11 @@ La app se conecta a un **API Gateway** (puerto 8080) que redirige a dos microser
 | GET | `/api/solicitudes/ocupadas` | Horarios ocupados de un día |
 | PUT | `/api/solicitudes/{id}/cancelar` | Cancelar solicitud (relator) |
 | POST | `/api/solicitudes/{id}/confirmar-uso` · `/foto-despues` | Fotos de inicio y término |
+|GET| `/api/solicitudes/{id}/foto/{momento}:` | ver las fotos. |
+|DELETE| `/api/usuarios/{id}:` | eliminar un usuario. |
 
-### API externa: Firebase Cloud Messaging
-`reservas-service` usa **Firebase Admin SDK** para enviar las notificaciones push. Cada relator recibe los avisos de sus solicitudes (confirmada, rechazada, en espera, cancelada, no utilizada).
+### API externa: Firebase Cloud Messaging & Nager.Date
+`reservas-service` usa **Firebase Admin SDK** para enviar las notificaciones push. Cada relator recibe los avisos de sus solicitudes (confirmada, rechazada, en espera, cancelada, no utilizada). Ademas se utiliza Nager.Date para mostrar los feriados en el calendario.
 
 ## Pasos para ejecutar
 
