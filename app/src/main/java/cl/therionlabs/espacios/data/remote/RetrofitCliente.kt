@@ -39,4 +39,18 @@ object RetrofitCliente {
         .addConverterFactory(GsonConverterFactory.create())
         .build()
         .create(UsuariosApi::class.java)
+
+    // API externa: cliente aparte, SIN el token de nuestra app (no se envía a terceros)
+    private val httpExterno = OkHttpClient.Builder()
+        .addInterceptor(HttpLoggingInterceptor().apply {
+            level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC else HttpLoggingInterceptor.Level.NONE
+        })
+        .build()
+
+    val feriadosApi: FeriadosApi = Retrofit.Builder()
+        .baseUrl(ApiConfig.URL_FERIADOS)
+        .client(httpExterno)
+        .addConverterFactory(GsonConverterFactory.create())
+        .build()
+        .create(FeriadosApi::class.java)
 }

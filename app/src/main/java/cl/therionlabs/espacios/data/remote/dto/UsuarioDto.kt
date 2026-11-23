@@ -37,3 +37,10 @@ fun UsuarioDto.aEntidad() = UsuarioEntity(
     rol = rolDesdeApi(rol),
     activo = activo,
 )
+data class UsuarioRequest(
+    val nombre: String,
+    val correo: String,
+    val clave: String?,
+    val rol: String,
+    val activo: Boolean?,
+)

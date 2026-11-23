@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -19,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -88,14 +90,57 @@ fun CalendarioMensualScreen(
 
         CuadriculaMes(estado = estado, onSeleccionarDia = onSeleccionarDia)
 
+        // Leyenda: los números en rojo son feriados (vienen de la API externa)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(top = 6.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(8.dp)
+                    .background(MaterialTheme.colorScheme.error, CircleShape)
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                "Feriado (fuente: date.nager.at)",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
-        // Reservas del día tocado
+        // Día tocado: nombre del feriado (si corresponde) y sus reservas
         Text(
             text = estado.diaSeleccionado.format(FORMATO_DIA_LARGO).replaceFirstChar { it.uppercase() },
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
         )
+        estado.feriadoDelDia?.let { nombre ->
+            Surface(
+                color = MaterialTheme.colorScheme.errorContainer,
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.padding(top = 6.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                ) {
+                    Icon(
+                        Icons.Filled.Star,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "Feriado: $nombre",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                    )
+                }
+            }
+        }
         Spacer(Modifier.height(8.dp))
 
         if (estado.reservasDelDia.isEmpty()) {
@@ -139,6 +184,7 @@ private fun CuadriculaMes(
                         CeldaDia(
                             fecha = fecha,
                             cantidad = estado.reservasPorDia[fecha]?.size ?: 0,
+                            esFeriado = fecha in estado.feriados,
                             seleccionado = fecha == estado.diaSeleccionado,
                             onClick = { onSeleccionarDia(fecha) },
                             modifier = Modifier.weight(1f),
@@ -156,6 +202,7 @@ private fun CuadriculaMes(
 private fun CeldaDia(
     fecha: LocalDate,
     cantidad: Int,
+    esFeriado: Boolean,
     seleccionado: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -169,6 +216,7 @@ private fun CeldaDia(
     }
     val colorTexto = when {
         seleccionado -> colores.onPrimary
+        esFeriado -> colores.error
         esHoy -> colores.onPrimaryContainer
         else -> colores.onSurface
     }
@@ -187,7 +235,7 @@ private fun CeldaDia(
             Text(
                 text = "${fecha.dayOfMonth}",
                 color = colorTexto,
-                fontWeight = if (esHoy || seleccionado) FontWeight.Bold else FontWeight.Normal,
+                fontWeight = if (esHoy || seleccionado || esFeriado) FontWeight.Bold else FontWeight.Normal,
                 style = MaterialTheme.typography.bodyMedium,
             )
             // Burbuja con la cantidad de reservas del día

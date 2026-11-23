@@ -1,6 +1,6 @@
 package cl.therionlabs.espacios.ui.login
 
-import android.util.Patterns
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
@@ -21,7 +21,7 @@ data class LoginUiState(
     val cargando: Boolean = false,
     val usuario: UsuarioEntity? = null,
 )
-
+private val FORMATO_CORREO = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
 class LoginViewModel(private val repositorio: UsuarioRepository) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LoginUiState())
@@ -30,7 +30,7 @@ class LoginViewModel(private val repositorio: UsuarioRepository) : ViewModel() {
     fun ingresar(correo: String, contrasena: String) {
         val errorCorreo = when {
             correo.isBlank() -> "Ingresa tu correo"
-            !Patterns.EMAIL_ADDRESS.matcher(correo.trim()).matches() -> "El correo no es válido"
+            !FORMATO_CORREO.matches(correo.trim()) -> "El correo no es válido"
             else -> null
         }
         val errorContrasena = if (contrasena.isBlank()) "Ingresa tu contraseña" else null

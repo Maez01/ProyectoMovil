@@ -11,6 +11,7 @@ import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,11 +35,13 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import cl.therionlabs.espacios.data.local.entity.UsuarioEntity
 import cl.therionlabs.espacios.data.repository.GestionSolicitudesRepository
+import cl.therionlabs.espacios.data.repository.GestionUsuariosRepository
 import cl.therionlabs.espacios.ui.calendario.CalendarioReservas
 
 object RutasAdmin {
     const val PANEL = "admin/panel"
     const val SOLICITUDES = "admin/solicitudes"
+    const val USUARIOS = "admin/usuarios"
     const val CALENDARIO = "admin/calendario"
 }
 
@@ -47,6 +50,7 @@ private data class PestanaAdmin(val ruta: String, val titulo: String, val icono:
 private val pestanasAdmin = listOf(
     PestanaAdmin(RutasAdmin.PANEL, "Panel", Icons.Filled.Home),
     PestanaAdmin(RutasAdmin.SOLICITUDES, "Solicitudes", Icons.AutoMirrored.Filled.List),
+    PestanaAdmin(RutasAdmin.USUARIOS, "Usuarios", Icons.Filled.Person),
     PestanaAdmin(RutasAdmin.CALENDARIO, "Calendario", Icons.Filled.DateRange),
 )
 
@@ -55,6 +59,7 @@ private val pestanasAdmin = listOf(
 fun AdminHome(
     admin: UsuarioEntity,
     gestionRepo: GestionSolicitudesRepository,
+    usuariosRepo: GestionUsuariosRepository,
     onCerrarSesion: () -> Unit,
     contenidoSolicitudes: @Composable () -> Unit,
 ) {
@@ -75,7 +80,11 @@ fun AdminHome(
                 TopAppBar(
                     title = {
                         Text(
-                            if (rutaActual == RutasAdmin.CALENDARIO) "Calendario" else "Panel de administración",
+                            when (rutaActual) {
+                                RutasAdmin.CALENDARIO -> "Calendario"
+                                RutasAdmin.USUARIOS -> "Usuarios"
+                                else -> "Panel de administración"
+                            },
                             fontWeight = FontWeight.Bold,
                         )
                     },
@@ -125,6 +134,10 @@ fun AdminHome(
 
             composable(RutasAdmin.SOLICITUDES) {
                 contenidoSolicitudes()
+            }
+
+            composable(RutasAdmin.USUARIOS) {
+                UsuariosAdmin(repo = usuariosRepo, adminId = admin.id)
             }
 
             composable(RutasAdmin.CALENDARIO) {

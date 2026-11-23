@@ -7,22 +7,29 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import cl.therionlabs.espacios.data.local.entity.SolicitudDetalle
 import cl.therionlabs.espacios.data.repository.GestionSolicitudesRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
 import java.time.YearMonth
-
+import cl.therionlabs.espacios.data.repository.FeriadoRepository
 data class CalendarioMensualUiState(
     val mes: YearMonth,
     val diaSeleccionado: LocalDate,
     val reservasPorDia: Map<LocalDate, List<SolicitudDetalle>> = emptyMap(),
+    val feriados: Map<LocalDate, String> = emptyMap(),
 ) {
     val reservasDelDia: List<SolicitudDetalle> get() = reservasPorDia[diaSeleccionado].orEmpty()
+
+    // Nombre del feriado del día tocado (null si es un día normal)
+    val feriadoDelDia: String? get() = feriados[diaSeleccionado]
 }
 
 // Agrupa por día las reservas visibles del mes, ordenadas por hora de inicio
@@ -36,7 +43,10 @@ fun agruparPorDia(mes: YearMonth, lista: List<SolicitudDetalle>): Map<LocalDate,
         .groupBy({ it.first }, { it.second })
         .mapValues { (_, reservas) -> reservas.sortedBy { it.solicitud.moduloInicio } }
 
-class CalendarioMensualViewModel(private val repo: GestionSolicitudesRepository) : ViewModel() {
+class CalendarioMensualViewModel(
+    private val repo: GestionSolicitudesRepository,
+    private val feriadoRepo: FeriadoRepository,
+) : ViewModel() {
 
     private val mes = MutableStateFlow(YearMonth.now())
     private val diaSeleccionado = MutableStateFlow(LocalDate.now())
@@ -47,9 +57,21 @@ class CalendarioMensualViewModel(private val repo: GestionSolicitudesRepository)
         repo.observarTodas().map { lista -> agruparPorDia(m, lista) }
     }
 
+    // Feriados del año visible (API externa). Primero emite vacío para no esperar a la red
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val feriadosDelAnio: Flow<Map<LocalDate, String>> = mes
+        .map { it.year }
+        .distinctUntilChanged()
+        .flatMapLatest { anio ->
+            flow<Map<LocalDate, String>> {
+                emit(emptyMap())
+                emit(feriadoRepo.feriadosDe(anio))
+            }
+        }
+
     val estado: StateFlow<CalendarioMensualUiState> =
-        combine(mes, diaSeleccionado, reservasDelMes) { m, dia, porDia ->
-            CalendarioMensualUiState(m, dia, porDia)
+        combine(mes, diaSeleccionado, reservasDelMes, feriadosDelAnio) { m, dia, porDia, feriados ->
+            CalendarioMensualUiState(m, dia, porDia, feriados)
         }.stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000),
@@ -69,15 +91,14 @@ class CalendarioMensualViewModel(private val repo: GestionSolicitudesRepository)
         diaSeleccionado.value = fecha
     }
 
-    // Al cambiar de mes se selecciona el día 1 (o hoy, si es el mes actual)
     private fun cambiarMes(nuevo: YearMonth) {
         mes.value = nuevo
         diaSeleccionado.value = if (nuevo == YearMonth.now()) LocalDate.now() else nuevo.atDay(1)
     }
 
     companion object {
-        fun factory(repo: GestionSolicitudesRepository) = viewModelFactory {
-            initializer { CalendarioMensualViewModel(repo) }
+        fun factory(repo: GestionSolicitudesRepository, feriadoRepo: FeriadoRepository) = viewModelFactory {
+            initializer { CalendarioMensualViewModel(repo, feriadoRepo) }
         }
     }
 }
