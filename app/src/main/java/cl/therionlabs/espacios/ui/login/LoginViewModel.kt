@@ -48,6 +48,14 @@ class LoginViewModel(private val repositorio: UsuarioRepository) : ViewModel() {
             }
         }
     }
+    // Al volver a escribir en un campo se borra su error (y el mensaje general)
+    fun correoCambiado() {
+        _uiState.update { it.copy(errorCorreo = null, mensajeError = null) }
+    }
+
+    fun contrasenaCambiada() {
+        _uiState.update { it.copy(errorContrasena = null, mensajeError = null) }
+    }
 
     fun navegacionRealizada() {
         _uiState.update { it.copy(usuario = null) }

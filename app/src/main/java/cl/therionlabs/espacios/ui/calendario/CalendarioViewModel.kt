@@ -30,11 +30,12 @@ data class CalendarioUiState(
     val finSemana: LocalDate get() = inicioSemana.plusDays(5)
 }
 
-private val ESTADOS_VISIBLES = setOf(
+internal val ESTADOS_VISIBLES = setOf(
     EstadoSolicitud.PENDIENTE,
     EstadoSolicitud.CONFIRMADA,
     EstadoSolicitud.EN_USO,
     EstadoSolicitud.EN_CONFLICTO,
+    EstadoSolicitud.CANCELACION_SOLICITADA,
 )
 
 fun lunesDe(fecha: LocalDate): LocalDate =

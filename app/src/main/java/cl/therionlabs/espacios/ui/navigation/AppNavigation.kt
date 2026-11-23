@@ -77,6 +77,8 @@ fun AppNavigation(container: AppContainer) {
                 mensajeError = estado.mensajeError,
                 cargando = estado.cargando,
                 onIngresar = vm::ingresar,
+                onCorreoCambiado = vm::correoCambiado,
+                onContrasenaCambiada = vm::contrasenaCambiada,
             )
         }
 
