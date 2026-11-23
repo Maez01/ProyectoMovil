@@ -14,3 +14,13 @@
 .cxx
 local.properties
 .idea/
+
+# Llave de firma de la app (nunca al repo)
+*.jks
+*.keystore
+
+# APK firmados (se publican en GitHub Releases, no en el repo)
+app/release/
+
+# Zips de respaldo
+*.zip

@@ -50,6 +50,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import cl.therionlabs.espacios.R
+import cl.therionlabs.espacios.BuildConfig
 import cl.therionlabs.espacios.ui.theme.AmarilloDuoc
 import cl.therionlabs.espacios.ui.theme.AzulDuoc
 import cl.therionlabs.espacios.ui.theme.TherionEspaciosTheme
@@ -195,6 +196,13 @@ fun LoginScreen(
                     }
                 }
             }
+            Spacer(Modifier.height(16.dp))
+            // Versión de la app, tomada de versionName en build.gradle.kts
+            Text(
+                text = "v${BuildConfig.VERSION_NAME}",
+                color = AmarilloDuoc.copy(alpha = 0.7f),
+                style = MaterialTheme.typography.bodySmall
+            )
         }
     }
 }

@@ -193,6 +193,12 @@ class SolicitudesViewModel(
         _mensaje.value = null
     }
 
+    // ---------- Fotos ----------
+
+    // Para las miniaturas de inicio y término de las reservas en uso
+    suspend fun descargarFoto(solicitudId: Long, momento: String): ByteArray? =
+        repo.descargarFoto(solicitudId, momento)
+
     companion object {
         fun factory(repo: GestionSolicitudesRepository) = viewModelFactory {
             initializer { SolicitudesViewModel(repo) }

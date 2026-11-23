@@ -41,7 +41,6 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import cl.therionlabs.espacios.data.local.entity.UsuarioEntity
 import cl.therionlabs.espacios.data.repository.EspacioRepository
-import cl.therionlabs.espacios.data.repository.SolicitudRepository
 import cl.therionlabs.espacios.data.repository.GestionSolicitudesRepository
 import cl.therionlabs.espacios.ui.calendario.CalendarioReservas
 
@@ -71,7 +70,6 @@ private val pestanasCoordinador = listOf(
 @Composable
 fun CoordinadorHome(
     coordinador: UsuarioEntity,
-    solicitudRepo: SolicitudRepository,
     espacioRepo: EspacioRepository,
     gestionRepo: GestionSolicitudesRepository,
     onCerrarSesion: () -> Unit,
@@ -238,6 +236,7 @@ fun SolicitudesCoordinador(
         onEnviarCancelacion = vm::enviarCancelacion,
         onCerrarCancelacion = vm::cerrarCancelacion,
         onCerrarSesion = onCerrarSesion,
+        cargarFoto = vm::descargarFoto,
     )
 }
 

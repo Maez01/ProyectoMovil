@@ -86,6 +86,16 @@ class GestionSolicitudesRepository(private val api: ReservasApi) {
         }
     }
 
+    // ---------- Fotos ----------
+
+    // Bytes de la foto de inicio o término ("antes" o "despues"); null si no se pudo descargar
+    suspend fun descargarFoto(solicitudId: Long, momento: String): ByteArray? =
+        try {
+            api.descargarFoto(solicitudId, momento).bytes()
+        } catch (e: Exception) {
+            null
+        }
+
     // Ejecuta la llamada; si sale bien recarga las listas, si falla devuelve el mensaje de error
     private suspend fun ejecutar(accion: suspend () -> Resultado): Resultado =
         try {

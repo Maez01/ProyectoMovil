@@ -33,7 +33,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import cl.therionlabs.espacios.data.local.entity.UsuarioEntity
-import cl.therionlabs.espacios.data.repository.SolicitudRepository
 import cl.therionlabs.espacios.data.repository.GestionSolicitudesRepository
 import cl.therionlabs.espacios.ui.calendario.CalendarioReservas
 
@@ -55,10 +54,9 @@ private val pestanasAdmin = listOf(
 @Composable
 fun AdminHome(
     admin: UsuarioEntity,
-    solicitudRepo: SolicitudRepository,
+    gestionRepo: GestionSolicitudesRepository,
     onCerrarSesion: () -> Unit,
     contenidoSolicitudes: @Composable () -> Unit,
-    gestionRepo: GestionSolicitudesRepository,
 ) {
     val nav = rememberNavController()
     val rutaActual = nav.currentBackStackEntryAsState().value?.destination?.route

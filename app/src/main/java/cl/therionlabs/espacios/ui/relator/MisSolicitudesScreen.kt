@@ -58,6 +58,7 @@ fun MisSolicitudesScreen(
     onFotoFinalTomada: (SolicitudEntity, String) -> Unit,
     onCancelar: (SolicitudEntity) -> Unit,
     onMensaje: (String) -> Unit,
+    cargarFoto: suspend (Long, String) -> ByteArray?,
 ) {
     val context = LocalContext.current
 
@@ -116,6 +117,7 @@ fun MisSolicitudesScreen(
                     },
                     onFotoFinal = { abrirCamara(detalle.solicitud, MomentoFoto.DESPUES) },
                     onCancelar = { porCancelar = detalle.solicitud },
+                    cargarFoto = { momento -> cargarFoto(detalle.solicitud.id, momento) },
                 )
             }
         }
@@ -126,7 +128,15 @@ fun MisSolicitudesScreen(
         AlertDialog(
             onDismissRequest = { porCancelar = null },
             title = { Text("Cancelar solicitud") },
-            text = { Text("¿Seguro que quieres cancelar \"${solicitud.actividad}\"? El espacio quedará libre.") },
+            text = {
+                Text(
+                    if (solicitud.estado == EstadoSolicitud.CONFIRMADA) {
+                        "¿Pedir la cancelación de \"${solicitud.actividad}\"? El coordinador debe aprobarla."
+                    } else {
+                        "¿Seguro que quieres cancelar \"${solicitud.actividad}\"? El espacio quedará libre."
+                    }
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     onCancelar(solicitud)
@@ -145,6 +155,7 @@ private fun TarjetaSolicitud(
     onConfirmarUso: () -> Unit,
     onFotoFinal: () -> Unit,
     onCancelar: () -> Unit,
+    cargarFoto: suspend (String) -> ByteArray?,
 ) {
     val s = detalle.solicitud
     var expandida by remember { mutableStateOf(false) }
@@ -187,8 +198,8 @@ private fun TarjetaSolicitud(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         modifier = Modifier.padding(top = 8.dp),
                     ) {
-                        MiniaturaFoto(ruta = s.fotoAntes, titulo = "Inicio")
-                        MiniaturaFoto(ruta = s.fotoDespues, titulo = "Término")
+                        MiniaturaFoto(titulo = "Inicio", foto = s.fotoAntes, cargar = { cargarFoto("antes") })
+                        MiniaturaFoto(titulo = "Término", foto = s.fotoDespues, cargar = { cargarFoto("despues") })
                     }
                 }
 
@@ -197,7 +208,10 @@ private fun TarjetaSolicitud(
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 ) {
-                    if (s.estado == EstadoSolicitud.PENDIENTE || s.estado == EstadoSolicitud.CONFIRMADA) {
+                    if (s.estado == EstadoSolicitud.PENDIENTE ||
+                        s.estado == EstadoSolicitud.EN_CONFLICTO ||
+                        s.estado == EstadoSolicitud.CONFIRMADA
+                    ) {
                         OutlinedButton(onClick = onCancelar) {
                             Icon(Icons.Filled.Close, contentDescription = null)
                             Text("Cancelar", modifier = Modifier.padding(start = 4.dp))
@@ -246,6 +260,7 @@ private fun MisSolicitudesScreenPreview() {
             onFotoFinalTomada = { _, _ -> },
             onCancelar = {},
             onMensaje = {},
+            cargarFoto = { _, _ -> null },
         )
     }
 }

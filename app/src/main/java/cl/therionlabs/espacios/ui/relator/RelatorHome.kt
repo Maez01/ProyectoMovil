@@ -38,7 +38,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import cl.therionlabs.espacios.data.local.entity.UsuarioEntity
 import cl.therionlabs.espacios.data.repository.RelatorRepository
-import cl.therionlabs.espacios.data.repository.SolicitudRepository
 
 // Rutas internas de la vista Relator
 object RutasRelator {
@@ -72,12 +71,11 @@ private fun tituloDe(ruta: String?): String = when (ruta) {
 @Composable
 fun RelatorHome(
     relator: UsuarioEntity,
-    solicitudRepo: SolicitudRepository,
     relatorRepo: RelatorRepository,
     onCerrarSesion: () -> Unit,
 ) {
     val vm: RelatorViewModel = viewModel(
-        factory = RelatorViewModel.factory(solicitudRepo, relatorRepo, relator.id)
+        factory = RelatorViewModel.factory(relatorRepo)
     )
     val nav = rememberNavController()
     val snackbar = remember { SnackbarHostState() }
@@ -209,6 +207,7 @@ fun RelatorHome(
                     onFotoFinalTomada = vm::fotoFinalTomada,
                     onCancelar = vm::cancelar,
                     onMensaje = vm::mostrarMensaje,
+                    cargarFoto = vm::descargarFoto,
                 )
             }
         }

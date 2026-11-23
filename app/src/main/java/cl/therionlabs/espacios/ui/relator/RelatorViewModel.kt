@@ -8,9 +8,10 @@ import cl.therionlabs.espacios.data.local.entity.EspacioEntity
 import cl.therionlabs.espacios.data.local.entity.SolicitudDetalle
 import cl.therionlabs.espacios.data.repository.Equipo
 import cl.therionlabs.espacios.data.repository.RelatorRepository
-import cl.therionlabs.espacios.data.repository.SolicitudRepository
+import cl.therionlabs.espacios.data.remote.mensajeDeError
 import cl.therionlabs.espacios.domain.ModulosHorarios
 import cl.therionlabs.espacios.domain.ValidadorReserva
+import cl.therionlabs.espacios.domain.EstadoSolicitud
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.io.File
 import cl.therionlabs.espacios.data.local.entity.SolicitudEntity
 import cl.therionlabs.espacios.data.repository.Resultado
 import cl.therionlabs.espacios.domain.VentanaUso
@@ -59,10 +61,9 @@ data class SolicitudFormState(
     val enviada: Boolean = false,
 )
 
+// Todo viene del backend: el relator se identifica por el token, no hace falta su id
 class RelatorViewModel(
-    private val solicitudRepo: SolicitudRepository,
     private val relatorRepo: RelatorRepository,
-    private val relatorId: Long,
 ) : ViewModel() {
 
     private val _busqueda = MutableStateFlow(BusquedaUiState())
@@ -83,7 +84,7 @@ class RelatorViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     //solicitudes del relator
-    val misSolicitudes: StateFlow<List<SolicitudDetalle>?> = solicitudRepo.observarPorRelator(relatorId)
+    val misSolicitudes: StateFlow<List<SolicitudDetalle>?> = relatorRepo.observarMias()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun mensajeMostrado() {
@@ -137,15 +138,20 @@ class RelatorViewModel(
         val inicio = estado.moduloInicio ?: return
         viewModelScope.launch {
             _busqueda.update { it.copy(cargando = true) }
-            val lista = relatorRepo.buscarDisponibles(
-                fecha = fecha,
-                moduloInicio = inicio,
-                moduloFin = ModulosHorarios.moduloFin(inicio, estado.horas),
-                capacidadMinima = estado.capacidadTexto.toIntOrNull(),
-                zona = estado.zona,
-                equipos = estado.equipos,
-            )
-            _busqueda.update { it.copy(cargando = false, resultados = lista) }
+            try {
+                val lista = relatorRepo.buscarDisponibles(
+                    fecha = fecha,
+                    moduloInicio = inicio,
+                    moduloFin = ModulosHorarios.moduloFin(inicio, estado.horas),
+                    capacidadMinima = estado.capacidadTexto.toIntOrNull(),
+                    zona = estado.zona,
+                    equipos = estado.equipos,
+                )
+                _busqueda.update { it.copy(cargando = false, resultados = lista) }
+            } catch (e: Exception) {
+                _busqueda.update { it.copy(cargando = false) }
+                _mensaje.value = mensajeDeError(e)
+            }
         }
     }
 
@@ -167,8 +173,12 @@ class RelatorViewModel(
             return
         }
         viewModelScope.launch {
-            val ocupados = relatorRepo.modulosOcupados(espacio.id, fecha)
-            _disponibilidad.value = DisponibilidadUiState(espacio, fecha, ocupados)
+            try {
+                val ocupados = relatorRepo.modulosOcupados(espacio.id, fecha)
+                _disponibilidad.value = DisponibilidadUiState(espacio, fecha, ocupados)
+            } catch (e: Exception) {
+                _mensaje.value = mensajeDeError(e)
+            }
         }
     }
 
@@ -204,15 +214,12 @@ class RelatorViewModel(
 
         viewModelScope.launch {
             _formulario.update { it.copy(enviando = true) }
-            val resultado = solicitudRepo.crear(
-                SolicitudEntity(
-                    espacioId = espacio.id,
-                    relatorId = relatorId,
-                    fecha = fecha.toString(),
-                    moduloInicio = inicio,
-                    moduloFin = ModulosHorarios.moduloFin(inicio, busqueda.horas),
-                    actividad = form.actividad.trim(),
-                )
+            val resultado = relatorRepo.crear(
+                espacioId = espacio.id,
+                fecha = fecha,
+                moduloInicio = inicio,
+                moduloFin = ModulosHorarios.moduloFin(inicio, busqueda.horas),
+                actividad = form.actividad,
             )
             when (resultado) {
                 is Resultado.Exito -> _formulario.update { it.copy(enviando = false, enviada = true) }
@@ -228,13 +235,19 @@ class RelatorViewModel(
 
     fun cancelar(solicitud: SolicitudEntity) {
         val fecha = LocalDate.parse(solicitud.fecha)
+        val esConfirmada = solicitud.estado == EstadoSolicitud.CONFIRMADA
         if (!ValidadorReserva.puedeCancelar(solicitud.estado, fecha, solicitud.moduloInicio)) {
-            _mensaje.value = "Esta solicitud ya no se puede cancelar"
+            _mensaje.value = if (esConfirmada) {
+                "Faltan menos de 24 horas: escribe al coordinador de tu área para cancelar"
+            } else {
+                "Esta solicitud ya no se puede cancelar"
+            }
             return
         }
         viewModelScope.launch {
-            _mensaje.value = when (val resultado = solicitudRepo.cancelar(solicitud.id, relatorId)) {
-                is Resultado.Exito -> "Solicitud cancelada"
+            _mensaje.value = when (val resultado = relatorRepo.cancelar(solicitud.id)) {
+                is Resultado.Exito ->
+                    if (esConfirmada) "Solicitud de cancelación enviada al coordinador" else "Solicitud cancelada"
                 is Resultado.Error -> resultado.mensaje
             }
         }
@@ -252,43 +265,43 @@ class RelatorViewModel(
                 false
             }
             VentanaUso.VENCIDA -> {
-                // El repositorio marca la reserva como No utilizada (la ruta no se usa en este caso)
-                viewModelScope.launch {
-                    val resultado = relatorRepo.confirmarUso(solicitud.id, relatorId, rutaFoto = "")
-                    if (resultado is Resultado.Error) _mensaje.value = resultado.mensaje
-                }
+                // El backend la marca como No utilizada; se recarga para ver el estado nuevo
+                _mensaje.value = "El plazo de 15 minutos venció. La reserva quedará como No utilizada"
+                relatorRepo.recargar()
                 false
             }
         }
     }
 
     // Se llama cuando la cámara devolvió la foto inicial
+    // Se llama cuando la cámara devolvió la foto inicial: se sube al backend
     fun fotoInicialTomada(solicitud: SolicitudEntity, ruta: String) {
         viewModelScope.launch {
-            _mensaje.value = when (val resultado = relatorRepo.confirmarUso(solicitud.id, relatorId, ruta)) {
+            _mensaje.value = when (val resultado = relatorRepo.confirmarUso(solicitud.id, File(ruta))) {
                 is Resultado.Exito -> "Uso confirmado. Recuerda tomar la foto al terminar"
                 is Resultado.Error -> resultado.mensaje
             }
         }
     }
 
-    // Se llama cuando la cámara devolvió la foto de término
+    // Se llama cuando la cámara devolvió la foto de término: se sube al backend
     fun fotoFinalTomada(solicitud: SolicitudEntity, ruta: String) {
         viewModelScope.launch {
-            _mensaje.value = when (val resultado = relatorRepo.registrarFotoDespues(solicitud.id, relatorId, ruta)) {
+            _mensaje.value = when (val resultado = relatorRepo.registrarFotoDespues(solicitud.id, File(ruta))) {
                 is Resultado.Exito -> "Foto de término guardada"
                 is Resultado.Error -> resultado.mensaje
             }
         }
     }
 
+    // Para las miniaturas: descarga la foto desde el servidor
+    suspend fun descargarFoto(solicitudId: Long, momento: String): ByteArray? =
+        relatorRepo.descargarFoto(solicitudId, momento)
+
     companion object {
-        fun factory(
-            solicitudRepo: SolicitudRepository,
-            relatorRepo: RelatorRepository,
-            relatorId: Long,
-        ) = viewModelFactory {
-            initializer { RelatorViewModel(solicitudRepo, relatorRepo, relatorId) }
+        fun factory(relatorRepo: RelatorRepository) = viewModelFactory {
+            initializer { RelatorViewModel(relatorRepo) }
         }
     }
+
 }

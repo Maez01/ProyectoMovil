@@ -14,6 +14,7 @@ object ValidadorReserva {
     const val DIAS_ANTICIPACION = 14L
     const val MAX_ACTIVIDAD = 100
     const val MINUTOS_CONFIRMACION = 15L
+    const val HORAS_LIMITE_CANCELACION = 24L
 
     fun validarFecha(fecha: LocalDate?, hoy: LocalDate = LocalDate.now()): String? = when {
         fecha == null -> "Selecciona una fecha"
@@ -57,9 +58,22 @@ object ValidadorReserva {
         }
     }
 
-    fun puedeCancelar(estado: EstadoSolicitud, fecha: LocalDate, moduloInicio: Int): Boolean =
-        (estado == EstadoSolicitud.PENDIENTE || estado == EstadoSolicitud.CONFIRMADA) &&
-                ventanaUso(fecha, moduloInicio) == VentanaUso.ANTES
+    // Pendiente o en espera: hasta antes del inicio. Confirmada: solo con más de 24 h de anticipación
+    // (después el relator debe escribir al coordinador). Mismas reglas que el backend.
+    fun puedeCancelar(
+        estado: EstadoSolicitud,
+        fecha: LocalDate,
+        moduloInicio: Int,
+        ahora: LocalDateTime = LocalDateTime.now(),
+    ): Boolean {
+        val horaInicio = ModulosHorarios.porNumero(moduloInicio)?.inicio ?: return false
+        val inicio = LocalDateTime.of(fecha, horaInicio)
+        return when (estado) {
+            EstadoSolicitud.PENDIENTE, EstadoSolicitud.EN_CONFLICTO -> ahora.isBefore(inicio)
+            EstadoSolicitud.CONFIRMADA -> !ahora.plusHours(HORAS_LIMITE_CANCELACION).isAfter(inicio)
+            else -> false
+        }
+    }
 
     fun puedeSubirFotoDespues(estado: EstadoSolicitud, fotoAntes: String?, fotoDespues: String?): Boolean =
         estado == EstadoSolicitud.EN_USO && fotoAntes != null && fotoDespues == null

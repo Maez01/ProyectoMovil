@@ -8,7 +8,7 @@ import java.io.IOException
 fun mensajeDeError(e: Throwable): String = when (e) {
     is HttpException -> when (e.code()) {
         401 -> "Tu sesión expiró. Vuelve a iniciar sesión"
-        403 -> "No tienes permiso para hacer esto"
+        403 -> leerMensaje(e) ?: "No tienes permiso para hacer esto"
         else -> leerMensaje(e) ?: "Error del servidor (${e.code()})"
     }
     is IOException -> "No se pudo conectar con el servidor"
