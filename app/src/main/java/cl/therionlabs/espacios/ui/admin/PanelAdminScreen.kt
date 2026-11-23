@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import cl.therionlabs.espacios.data.repository.SolicitudRepository
 import cl.therionlabs.espacios.ui.calendario.DiaCalendario
 import cl.therionlabs.espacios.ui.relator.ColorLibre
 import cl.therionlabs.espacios.ui.relator.ColorOcupado

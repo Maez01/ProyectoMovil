@@ -15,16 +15,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.therionlabs.espacios.data.repository.GestionSolicitudesRepository
+import cl.therionlabs.espacios.TherionApp
 
 // Pestaña "Calendario" del administrador y del coordinador: vista semanal o mensual
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalendarioReservas(repo: GestionSolicitudesRepository) {
     var vistaMensual by rememberSaveable { mutableStateOf(false) }
+    // Repositorio de feriados (API externa), tomado del contenedor de la app
+    val feriadoRepo = (LocalContext.current.applicationContext as TherionApp).container.feriadoRepository
 
     Column(modifier = Modifier.fillMaxSize()) {
         SingleChoiceSegmentedButtonRow(
@@ -43,7 +47,7 @@ fun CalendarioReservas(repo: GestionSolicitudesRepository) {
         }
 
         if (vistaMensual) {
-            val vm: CalendarioMensualViewModel = viewModel(factory = CalendarioMensualViewModel.factory(repo))
+            val vm: CalendarioMensualViewModel = viewModel(factory = CalendarioMensualViewModel.factory(repo, feriadoRepo))
             val estado by vm.estado.collectAsStateWithLifecycle()
             CalendarioMensualScreen(
                 estado = estado,
