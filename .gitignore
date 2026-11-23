@@ -24,3 +24,6 @@ app/release/
 
 # Zips de respaldo
 *.zip
+
+# Contraseñas de la llave de firma (nunca al repo)
+keystore.properties
