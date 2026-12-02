@@ -42,6 +42,24 @@ Desarrollamos **Reservas DuocUC**, una app Android (Kotlin + Jetpack Compose) co
 - **Notificaciones push** al relator cada vez que su solicitud cambia de estado.
 - **Control automático:** una reserva que no se usa dentro de 15 minutos pasa a "No utilizada".
 
+## Capturas de pantalla
+
+| Login | Relator – Inicio | Relator – Buscar espacio |
+|:---:|:---:|:---:|
+| <img src="docs/capturas/login.png" width="220"> | <img src="docs/capturas/relator_inicio.png" width="220"> | <img src="docs/capturas/relator_buscar.png" width="220"> |
+
+| Relator – Espacios disponibles | Relator – Mis solicitudes | Relator – Confirmar uso |
+|:---:|:---:|:---:|
+| <img src="docs/capturas/relator_espacios.png" width="220"> | <img src="docs/capturas/relator_solicitudes.png" width="220"> | <img src="docs/capturas/relator_confirmar_uso.png" width="220"> |
+
+| Coordinador – Solicitudes | Coordinador – Catálogo | Calendario (con feriados) |
+|:---:|:---:|:---:|
+| <img src="docs/capturas/coord_solicitudes.png" width="220"> | <img src="docs/capturas/coord_catalogo.png" width="220"> | <img src="docs/capturas/coord_calendario.png" width="220"> |
+
+| Admin – Panel | Admin – Usuarios |
+|:---:|:---:|
+| <img src="docs/capturas/admin_panel.png" width="220"> | <img src="docs/capturas/admin_usuarios.png" width="220"> |
+
 ## Endpoints utilizados
 
 La app se conecta a un **API Gateway** (puerto 8080) que redirige a dos microservicios propios, desplegados con Docker en AWS EC2.
