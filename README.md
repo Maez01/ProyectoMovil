@@ -119,25 +119,30 @@ stateDiagram-v2
 
 ```mermaid
 flowchart TD
-    L[Login] -->|Rol Relator| R0[Inicio Relator]
-    L -->|Rol Coordinador| C0[Inicio Coordinador]
-    L -->|Rol Administrador| A0[Resumen Admin]
+    L[Login] -->|Relator| R[Inicio Relator]
+    L -->|Coordinador| C[Solicitudes]
+    L -->|Administrador| A[Panel de administración]
 
-    R0 --> R1[Buscar salas<br/>fecha, horario, capacidad, zona]
-    R1 --> R2[Detalle de sala] --> R3[Enviar solicitud]
-    R0 --> R4[Mis solicitudes]
-    R4 --> R5[Cancelar solicitud]
-    R4 --> R6[Confirmar uso<br/>foto inicio / término]
+    subgraph Relator
+        R --> R1[Buscar espacio<br/>fecha, módulo, zona, equipamiento]
+        R1 --> R2[Resultados] --> R3[Enviar solicitud]
+        R --> R4[Mis solicitudes]
+        R4 --> R5[Cancelar]
+        R4 --> R6[Confirmar uso<br/>foto inicio / término]
+    end
 
-    C0 --> C1[Solicitudes por estado]
-    C1 --> C2[Confirmar / Rechazar]
-    C1 --> C3[Resolver conflictos]
-    C1 --> C4[Responder cancelaciones]
-    C1 --> C5[Revisar fotos]
-    C0 --> C6[Gestión de salas<br/>crear, editar, activar]
+    subgraph Coordinador
+        C --> C1[Pendiente / Confirmada /<br/>Rechazada / En espera]
+        C1 --> C2[Confirmar o Rechazar]
+        C --> C3[Catálogo de espacios<br/>agregar, editar, desactivar]
+        C --> C4[Calendario<br/>semana / mes + feriados]
+    end
 
-    A0 --> A1[Gestión de usuarios]
-    A0 --> A2[Calendario de ocupación<br/>+ feriados]
+    subgraph Administrador
+        A --> A1[Solicitudes]
+        A --> A2[Usuarios<br/>crear, editar, activar, eliminar]
+        A --> A3[Calendario]
+    end
 ```
 
 ## Pasos para ejecutar
