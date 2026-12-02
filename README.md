@@ -1,13 +1,38 @@
 # Reservas DuocUC
 
-Aplicación móvil Android para la gestión y reserva de salas de DuocUC, desarrollada para el cliente **THERIONLABS SpA** (DSY1105 – Desarrollo de Aplicaciones Móviles).
+### Caso: Gestión y Reserva Dinámica de Salas e Infraestructura de Capacitación
+**Cliente:** THERIONLABS SpA · **Asignatura:** DSY1105 – Desarrollo de Aplicaciones Móviles
 
 ## Integrantes
 
-- Ricardo León
-- Manuel Guzmán
-- Felipe Vera
+| Integrantes | Rol en el proyecto |
+|---|---|
+| Ricardo León | Módulo A: base de la app y login / backend admin |
+| Manuel Guzmán | Módulo B: vista Relator / backend relator |
+| Felipe Vera | Módulo C: vista Coordinador / backend coordinador |
 
+## Caso planteado
+
+THERIONLABS SpA gestiona salas y espacios de capacitación que usan distintos relatores. Hoy las reservas se coordinan de forma manual (correos, planillas, mensajes), lo que genera:
+
+- **Choques de horario:** dos relatores reservan la misma sala en el mismo bloque.
+- **Falta de visibilidad:** no se sabe qué salas están libres ni qué equipamiento tienen.
+- **Cancelaciones desordenadas:** no hay plazos ni registro de quién cancela y por qué.
+- **Salas reservadas que no se usan**, lo que bloquea espacios para otros relatores.
+- **Sin control del estado de la sala:** no hay evidencia de cómo se recibió y entregó.
+
+El cliente necesita una aplicación móvil que centralice las reservas, separe las responsabilidades por rol y deje un registro de cada solicitud.
+
+## Solución propuesta
+
+Desarrollamos **Reservas DuocUC**, una app Android (Kotlin + Jetpack Compose) conectada a un backend de microservicios Spring Boot en AWS. La solución se basa en:
+
+1. **Tres roles con permisos distintos:** el relator solicita, el coordinador aprueba y resuelve, y el administrador supervisa.
+2. **Flujo de estados para cada solicitud:** cada reserva pasa por estados definidos (pendiente, confirmada, en espera, cancelada, no utilizada, etc.), así nunca queda una sala asignada dos veces.
+3. **Reglas de negocio:** la cancelación se pide hasta 24 h antes, una reserva pasa a "No utilizada" si no se usa en 15 minutos y el coordinador puede cancelar por emergencia.
+4. **Evidencia fotográfica:** el relator sube una foto al inicio y otra al término, y el coordinador revisa el estado de la sala.
+5. **Notificaciones push (Firebase)** y **calendario con feriados (Nager.Date)**.
+   
 ## Funcionalidades
 
 - **Login con roles** (Administrador, Coordinador, Relator) usando JWT y contraseñas cifradas con BCrypt.
@@ -48,6 +73,70 @@ La app se conecta a un **API Gateway** (puerto 8080) que redirige a dos microser
 
 ### API externa: Firebase Cloud Messaging
 `reservas-service` usa **Firebase Admin SDK** para enviar las notificaciones push. Cada relator recibe los avisos de sus solicitudes (confirmada, rechazada, en espera, cancelada, no utilizada).
+
+### Diagrama de arquitectura
+
+```mermaid
+flowchart LR
+    App["📱 App Android<br/>(Kotlin)"] -->|HTTP + JWT| GW["API Gateway<br/>:8080"]
+    subgraph AWS EC2 - Docker
+        GW --> US["usuarios-service"]
+        GW --> RS["reservas-service"]
+        US --> DB[("MySQL 8.4")]
+        RS --> DB
+    end
+    RS -->|Push| FCM["Firebase Cloud Messaging"]
+    FCM -.-> App
+    App -->|Feriados| ND["Nager.Date API"]
+```
+
+### Ciclo de vida de una solicitud
+
+```mermaid
+stateDiagram-v2
+    [*] --> Pendiente: Relator envía solicitud
+    Pendiente --> Confirmada: Coordinador confirma
+    Pendiente --> Rechazada: Coordinador rechaza (con motivo)
+    Pendiente --> EnEspera: Conflicto de horario
+    EnEspera --> Confirmada: Coordinador resuelve
+    EnEspera --> Rechazada
+    Confirmada --> CancelacionSolicitada: Relator pide cancelar (hasta 24 h antes)
+    CancelacionSolicitada --> Cancelada: Coordinador aprueba
+    CancelacionSolicitada --> Confirmada: Coordinador rechaza
+    Confirmada --> Cancelada: Cancelación de emergencia
+    Confirmada --> EnUso: Foto de inicio
+    Confirmada --> NoUtilizada: 15 min sin uso
+    EnUso --> Finalizada: Foto de término
+    Rechazada --> [*]
+    Cancelada --> [*]
+    NoUtilizada --> [*]
+    Finalizada --> [*]
+```
+
+## Flujos de navegación
+
+```mermaid
+flowchart TD
+    L[Login] -->|Rol Relator| R0[Inicio Relator]
+    L -->|Rol Coordinador| C0[Inicio Coordinador]
+    L -->|Rol Administrador| A0[Resumen Admin]
+
+    R0 --> R1[Buscar salas<br/>fecha, horario, capacidad, zona]
+    R1 --> R2[Detalle de sala] --> R3[Enviar solicitud]
+    R0 --> R4[Mis solicitudes]
+    R4 --> R5[Cancelar solicitud]
+    R4 --> R6[Confirmar uso<br/>foto inicio / término]
+
+    C0 --> C1[Solicitudes por estado]
+    C1 --> C2[Confirmar / Rechazar]
+    C1 --> C3[Resolver conflictos]
+    C1 --> C4[Responder cancelaciones]
+    C1 --> C5[Revisar fotos]
+    C0 --> C6[Gestión de salas<br/>crear, editar, activar]
+
+    A0 --> A1[Gestión de usuarios]
+    A0 --> A2[Calendario de ocupación<br/>+ feriados]
+```
 
 ## Pasos para ejecutar
 
